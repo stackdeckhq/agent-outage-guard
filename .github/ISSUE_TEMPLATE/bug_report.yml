@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a problem with a hook or CLI command.
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client and version
+      placeholder: Codex 0.174.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+    validations:
+      required: true
+  - type: input
+    id: guard-version
+    attributes:
+      label: Output of agent-outage-guard --version
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command that failed
+      description: Remove tokens and any private details before sharing.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true

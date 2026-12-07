@@ -1,0 +1,18 @@
+{
+  "data": {"type": "status_page", "attributes": {"aggregate_state": "operational"}},
+  "included": [
+    {"id": "4188755", "type": "status_page_resource", "attributes": {"public_name": "Uptime", "status": "operational"}},
+    {"id": "4188758", "type": "status_page_resource", "attributes": {"public_name": "Telemetry", "status": "operational"}},
+    {
+      "id": "1111244",
+      "type": "status_report",
+      "attributes": {
+        "aggregate_state": "resolved",
+        "affected_resources": [
+          {"status_page_resource_id": "4188755", "status": "resolved"},
+          {"status_page_resource_id": "4188758", "status": "resolved"}
+        ]
+      }
+    }
+  ]
+}

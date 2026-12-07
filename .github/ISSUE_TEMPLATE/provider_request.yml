@@ -1,0 +1,26 @@
+name: Provider request
+description: Request support for a CLI with a public status feed.
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Provider name
+    validations:
+      required: true
+  - type: input
+    id: status-url
+    attributes:
+      label: Public status page URL
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: CLI commands to watch
+    validations:
+      required: true
+  - type: input
+    id: feed-format
+    attributes:
+      label: Feed format (if known)
+      placeholder: Statuspage v2

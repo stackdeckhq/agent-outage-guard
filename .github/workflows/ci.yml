@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[dev]'
+      - run: ruff check
+      - run: ruff format --check
+      - run: mypy
+
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        include:
+          # Python 3.9 is not published for the newest Ubuntu runner image.
+          - os: ubuntu-24.04
+            python: '3.9'
+          - os: macos-latest
+            python: '3.9'
+          - os: macos-latest
+            python: '3.14'
+          - os: windows-latest
+            python: '3.13'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test
+        env:
+          PYTHONPATH: src
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m unittest discover -s tests
+      - name: Compile
+        run: python -m compileall -q src
+      - name: Build the source distribution and wheel
+        run: |
+          python -m pip install build
+          python -m build --outdir "${{ runner.temp }}/dist"
+      - name: Verify packaged type marker
+        env:
+          PYTHONPATH: src
+          AOG_TEST_DIST: ${{ runner.temp }}/dist
+        run: python -m unittest discover -s tests -p test_packaging.py
+      - name: Smoke test the installed wheel
+        shell: python
+        run: |
+          import json
+          import os
+          import shlex
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          scratch = Path(os.environ["RUNNER_TEMP"])
+          environment = scratch / "wheel smoke"
+          subprocess.run([sys.executable, "-m", "venv", str(environment)], check=True)
+          windows = os.name == "nt"
+          scripts = environment / ("Scripts" if windows else "bin")
+          python = scripts / ("python.exe" if windows else "python")
+          guard = scripts / ("agent-outage-guard.exe" if windows else "agent-outage-guard")
+          (wheel,) = (scratch / "dist").glob("*.whl")
+          subprocess.run([str(python), "-m", "pip", "install", "--no-deps", str(wheel)], check=True)
+          subprocess.run([str(guard), "--version"], check=True)
+          subprocess.run([str(guard), "providers"], check=True)
+          if windows:
+              config = scratch / "windows-codex-smoke" / "hooks.json"
+              install = (
+                  "from pathlib import Path; from agent_outage_guard.installer import install_codex; "
+                  "import sys; install_codex(Path(sys.argv[1]), base_command=sys.argv[2])"
+              )
+              subprocess.run(
+                  [str(python), "-c", install, str(config), shlex.quote(str(guard))], check=True
+              )
+              hooks = json.loads(config.read_text(encoding="utf-8"))
+              override = hooks["hooks"]["PostToolUse"][0]["hooks"][0]["commandWindows"]
+              result = subprocess.run(
+                  ["cmd.exe", "/d", "/c", override], input="{}", text=True,
+                  capture_output=True, check=True,
+              )
+              assert json.loads(result.stdout) == {}

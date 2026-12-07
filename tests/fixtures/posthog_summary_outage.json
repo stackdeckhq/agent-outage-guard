@@ -1,0 +1,27 @@
+{
+  "page_title": "PostHog",
+  "page_url": "https://www.posthogstatus.com/",
+  "ongoing_incidents": [
+    {
+      "id": "01JEXAMPLEPOSTHOGINCIDENT",
+      "name": "Elevated API and ingestion error rates",
+      "status": "investigating",
+      "current_worst_impact": "partial_outage",
+      "updated_at": "2026-12-07T19:45:00Z",
+      "affected_components": [
+        {
+          "id": "comp_1",
+          "name": "Ingestion",
+          "current_status": "partial_outage"
+        },
+        {
+          "id": "comp_2",
+          "name": "API",
+          "current_status": "degraded_performance"
+        }
+      ]
+    }
+  ],
+  "in_progress_maintenances": [],
+  "scheduled_maintenances": []
+}

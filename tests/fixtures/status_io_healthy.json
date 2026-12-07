@@ -1,0 +1,11 @@
+{
+  "result": {
+    "status_overall": {"updated": "2026-12-07T21:33:28.028Z", "status": "Operational", "status_code": 100},
+    "status": [
+      {"name": "Public Status Pages", "status": "Operational", "status_code": 100},
+      {"name": "Private Status Pages", "status": "Operational", "status_code": 100}
+    ],
+    "incidents": [],
+    "maintenance": {"active": [], "upcoming": []}
+  }
+}

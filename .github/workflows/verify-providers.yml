@@ -1,0 +1,50 @@
+name: Verify provider feeds
+
+on:
+  schedule:
+    - cron: '23 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: verify-providers
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Verify live feeds
+        id: verify
+        shell: bash
+        run: ./bin/agent-outage-guard verify-providers 2>&1 | tee "$RUNNER_TEMP/provider-feeds.log"
+      - name: File or update the drift issue
+        if: failure() && steps.verify.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title='Provider feed drift'
+          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq 'map(select(.title == "Provider feed drift")) | .[0].number // empty')
+          body="$RUNNER_TEMP/provider-feeds-issue.md"
+          {
+            printf 'The [provider feed check](%s/%s/actions/runs/%s) failed.\n\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf '%s\n' 'Failed checks:'
+            awk '/^FAIL / { print "    " $0 }' "$RUNNER_TEMP/provider-feeds.log"
+          } > "$body"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi

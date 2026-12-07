@@ -1,0 +1,1201 @@
+{
+  "page": {
+    "id": "d5zv7xbys5v3",
+    "name": "Stripe",
+    "url": "https://www.stripestatus.com",
+    "time_zone": "Etc/UTC",
+    "updated_at": "2026-12-07T21:00:08.676Z"
+  },
+  "components": [
+    {
+      "id": "2p0n66vlgnn2",
+      "name": "Stripe API",
+      "status": "operational",
+      "created_at": "2023-05-25T21:26:05.565Z",
+      "updated_at": "2026-11-17T20:05:20.108Z",
+      "position": 1,
+      "description": null,
+      "showcase": true,
+      "start_date": "2023-03-01",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    },
+    {
+      "id": "qcs5gg7rz4ps",
+      "name": "Global payments",
+      "status": "operational",
+      "created_at": "2023-05-25T21:26:58.953Z",
+      "updated_at": "2026-11-27T11:50:52.624Z",
+      "position": 2,
+      "description": "Checkout, Elements, Connect, Payment Links, Terminal, 3DS, and more",
+      "showcase": false,
+      "start_date": "2023-05-25",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    },
+    {
+      "id": "xpbk3q21zzdb",
+      "name": "Revenue and finance automation",
+      "status": "operational",
+      "created_at": "2023-05-25T21:27:11.866Z",
+      "updated_at": "2023-08-17T21:17:58.744Z",
+      "position": 3,
+      "description": "Billing, Invoicing, Tax, Atlas, and more",
+      "showcase": false,
+      "start_date": "2023-05-25",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    },
+    {
+      "id": "51gsjcp6h48z",
+      "name": "Banking-as-a-service",
+      "status": "operational",
+      "created_at": "2023-05-25T21:27:40.139Z",
+      "updated_at": "2026-10-28T21:21:50.708Z",
+      "position": 4,
+      "description": "Capital, Issuing, and Treasury",
+      "showcase": false,
+      "start_date": "2023-05-25",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    },
+    {
+      "id": "mdklyd2ynjqv",
+      "name": "Stripe core components",
+      "status": "operational",
+      "created_at": "2023-05-25T21:27:58.262Z",
+      "updated_at": "2026-11-01T14:36:29.221Z",
+      "position": 5,
+      "description": "Dashboard, support, payouts, and webhooks",
+      "showcase": false,
+      "start_date": "2023-07-28",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    },
+    {
+      "id": "glvywj51z2g9",
+      "name": "Acquirers and payment methods",
+      "status": "operational",
+      "created_at": "2023-05-25T21:28:17.189Z",
+      "updated_at": "2026-11-27T11:50:52.649Z",
+      "position": 6,
+      "description": "Banks, card networks, and local payments",
+      "showcase": false,
+      "start_date": "2023-05-25",
+      "group_id": null,
+      "page_id": "d5zv7xbys5v3",
+      "group": false,
+      "only_show_if_degraded": false
+    }
+  ],
+  "incidents": [],
+  "scheduled_maintenances": [
+    {
+      "id": "4y2w77lgfn3z",
+      "name": "Scheduled maintenance for BLIK",
+      "status": "scheduled",
+      "created_at": "2026-12-07T16:50:35.199Z",
+      "updated_at": "2026-12-07T16:50:35.274Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/b2xxcsx0jy3n",
+      "started_at": "2026-12-07T16:50:35.195Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "x39llyjn37f8",
+          "status": "scheduled",
+          "body": "BLIK has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "4y2w77lgfn3z",
+          "created_at": "2026-12-07T16:50:35.271Z",
+          "updated_at": "2026-12-07T16:50:35.271Z",
+          "display_at": "2026-12-07T16:50:35.271Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T00:00:00.000Z",
+      "scheduled_until": "2026-12-08T02:30:00.000Z"
+    },
+    {
+      "id": "2mpgxxd3t5lh",
+      "name": "Scheduled maintenance for Swish",
+      "status": "scheduled",
+      "created_at": "2026-10-28T08:40:27.330Z",
+      "updated_at": "2026-10-28T08:40:27.401Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/bvzd6rdfgyrx",
+      "started_at": "2026-10-28T08:40:27.326Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "8vrnnjr6lndj",
+          "status": "scheduled",
+          "body": "Swish has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "2mpgxxd3t5lh",
+          "created_at": "2026-10-28T08:40:27.399Z",
+          "updated_at": "2026-10-28T08:40:27.399Z",
+          "display_at": "2026-10-28T08:40:27.399Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T01:00:00.000Z",
+      "scheduled_until": "2026-12-08T04:00:00.000Z"
+    },
+    {
+      "id": "f6r3yqt2m4gz",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-11-26T10:00:33.434Z",
+      "updated_at": "2026-11-26T10:00:33.489Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/kkqrnjsvw9vm",
+      "started_at": "2026-11-26T10:00:33.429Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "79ng9k2vhfl0",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "f6r3yqt2m4gz",
+          "created_at": "2026-11-26T10:00:33.486Z",
+          "updated_at": "2026-11-26T10:00:33.486Z",
+          "display_at": "2026-11-26T10:00:33.486Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T05:00:00.000Z",
+      "scheduled_until": "2026-12-08T06:00:00.000Z"
+    },
+    {
+      "id": "0j2393fzt7nd",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-11-26T08:40:35.734Z",
+      "updated_at": "2026-11-26T08:40:35.796Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/fxhndk0jj5kl",
+      "started_at": "2026-11-26T08:40:35.729Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "c0vs2030n185",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "0j2393fzt7nd",
+          "created_at": "2026-11-26T08:40:35.793Z",
+          "updated_at": "2026-11-26T08:40:35.793Z",
+          "display_at": "2026-11-26T08:40:35.793Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T07:00:00.000Z",
+      "scheduled_until": "2026-12-09T16:00:00.000Z"
+    },
+    {
+      "id": "2vgb42ncknlc",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-12-07T12:00:42.472Z",
+      "updated_at": "2026-12-07T12:00:42.637Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/jzhxctpjxs1q",
+      "started_at": "2026-12-07T12:00:42.468Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "bh3br3cwbgkg",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "2vgb42ncknlc",
+          "created_at": "2026-12-07T12:00:42.635Z",
+          "updated_at": "2026-12-07T12:00:42.635Z",
+          "display_at": "2026-12-07T12:00:42.635Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T07:30:00.000Z",
+      "scheduled_until": "2026-12-08T08:30:00.000Z"
+    },
+    {
+      "id": "3yv4mvzpq9kn",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-11-26T08:40:35.262Z",
+      "updated_at": "2026-11-26T08:40:35.324Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/s5cldn8c78bj",
+      "started_at": "2026-11-26T08:40:35.257Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "k8htxyqd2wdn",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "3yv4mvzpq9kn",
+          "created_at": "2026-11-26T08:40:35.321Z",
+          "updated_at": "2026-11-26T08:40:35.321Z",
+          "display_at": "2026-11-26T08:40:35.321Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T08:00:00.000Z",
+      "scheduled_until": "2026-12-08T13:00:00.000Z"
+    },
+    {
+      "id": "y14k72nvlx5q",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-12-03T19:50:34.703Z",
+      "updated_at": "2026-12-03T19:50:34.765Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/brgxm83nmgph",
+      "started_at": "2026-12-03T19:50:34.698Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "xhgfm95vxnhk",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "y14k72nvlx5q",
+          "created_at": "2026-12-03T19:50:34.762Z",
+          "updated_at": "2026-12-03T19:50:34.762Z",
+          "display_at": "2026-12-03T19:50:34.762Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T21:00:00.000Z",
+      "scheduled_until": "2026-12-08T23:00:00.000Z"
+    },
+    {
+      "id": "s8ch9cxn70j9",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-11-26T10:00:34.344Z",
+      "updated_at": "2026-11-26T10:00:34.406Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/l9szdx9mb8cq",
+      "started_at": "2026-11-26T10:00:34.339Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "ml6gtd71zgmk",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "s8ch9cxn70j9",
+          "created_at": "2026-11-26T10:00:34.403Z",
+          "updated_at": "2026-11-26T10:00:34.403Z",
+          "display_at": "2026-11-26T10:00:34.403Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T05:00:00.000Z",
+      "scheduled_until": "2026-12-09T06:00:00.000Z"
+    },
+    {
+      "id": "9smw3hrc0qbh",
+      "name": "Scheduled maintenance for FPX",
+      "status": "scheduled",
+      "created_at": "2026-12-02T16:30:49.060Z",
+      "updated_at": "2026-12-02T16:30:49.127Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/pgf0h91byjgq",
+      "started_at": "2026-12-02T16:30:49.055Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "9bc12tvf0zxt",
+          "status": "scheduled",
+          "body": "FPX has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "9smw3hrc0qbh",
+          "created_at": "2026-12-02T16:30:49.125Z",
+          "updated_at": "2026-12-02T16:30:49.125Z",
+          "display_at": "2026-12-02T16:30:49.125Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T18:00:00.000Z",
+      "scheduled_until": "2026-12-09T20:00:00.000Z"
+    },
+    {
+      "id": "d3yyf2h7j0dl",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-12-03T20:20:37.716Z",
+      "updated_at": "2026-12-03T20:20:37.782Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/2q95k26748j9",
+      "started_at": "2026-12-03T20:20:37.711Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "yqrczzv9clk7",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "d3yyf2h7j0dl",
+          "created_at": "2026-12-03T20:20:37.779Z",
+          "updated_at": "2026-12-03T20:20:37.779Z",
+          "display_at": "2026-12-03T20:20:37.779Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T21:00:00.000Z",
+      "scheduled_until": "2026-12-10T01:00:00.000Z"
+    },
+    {
+      "id": "5vfh9ql2yr95",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-11-26T08:30:36.559Z",
+      "updated_at": "2026-11-26T08:30:36.638Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/2qwqc0k79tp1",
+      "started_at": "2026-11-26T08:30:36.554Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "tkjhcmrztwhw",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "5vfh9ql2yr95",
+          "created_at": "2026-11-26T08:30:36.633Z",
+          "updated_at": "2026-11-26T08:30:36.633Z",
+          "display_at": "2026-11-26T08:30:36.633Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T21:00:00.000Z",
+      "scheduled_until": "2026-12-10T00:00:00.000Z"
+    },
+    {
+      "id": "fcr0sd6w7v54",
+      "name": "Scheduled maintenance for BLIK",
+      "status": "scheduled",
+      "created_at": "2026-12-02T15:20:33.570Z",
+      "updated_at": "2026-12-02T15:20:33.652Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/mmqz762md9nb",
+      "started_at": "2026-12-02T15:20:33.565Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "fxmpr1rtk91m",
+          "status": "scheduled",
+          "body": "BLIK has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "fcr0sd6w7v54",
+          "created_at": "2026-12-02T15:20:33.649Z",
+          "updated_at": "2026-12-02T15:20:33.649Z",
+          "display_at": "2026-12-02T15:20:33.649Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T21:00:00.000Z",
+      "scheduled_until": "2026-12-10T01:00:00.000Z"
+    },
+    {
+      "id": "t7b51ffhysc0",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-12-07T17:20:39.218Z",
+      "updated_at": "2026-12-07T17:20:39.290Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/m0bn8bpj3hmv",
+      "started_at": "2026-12-07T17:20:39.213Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "flbff9vt4776",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "t7b51ffhysc0",
+          "created_at": "2026-12-07T17:20:39.287Z",
+          "updated_at": "2026-12-07T17:20:39.287Z",
+          "display_at": "2026-12-07T17:20:39.287Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T21:05:00.000Z",
+      "scheduled_until": "2026-12-09T22:45:00.000Z"
+    },
+    {
+      "id": "nsvwg1x7zzjw",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "scheduled",
+      "created_at": "2026-12-03T19:50:35.182Z",
+      "updated_at": "2026-12-03T19:50:35.248Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/3fd0q09hr41n",
+      "started_at": "2026-12-03T19:50:35.176Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "bjq7h3qb5mmq",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "nsvwg1x7zzjw",
+          "created_at": "2026-12-03T19:50:35.245Z",
+          "updated_at": "2026-12-03T19:50:35.245Z",
+          "display_at": "2026-12-03T19:50:35.245Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-09T22:00:00.000Z",
+      "scheduled_until": "2026-12-10T00:00:00.000Z"
+    },
+    {
+      "id": "rvhj8ttgwl2x",
+      "name": "Scheduled maintenance for Affirm",
+      "status": "scheduled",
+      "created_at": "2026-11-18T20:52:40.330Z",
+      "updated_at": "2026-11-18T20:52:40.388Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/7ycpk1tcn691",
+      "started_at": "2026-11-18T20:52:40.325Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "cr3smlhygb18",
+          "status": "scheduled",
+          "body": "Affirm has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "rvhj8ttgwl2x",
+          "created_at": "2026-11-18T20:52:40.385Z",
+          "updated_at": "2026-11-18T20:52:40.385Z",
+          "display_at": "2026-11-18T20:52:40.385Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-10T07:00:00.000Z",
+      "scheduled_until": "2026-12-10T11:00:00.000Z"
+    },
+    {
+      "id": "h5qk9twbmkz5",
+      "name": "Scheduled maintenance for Swish - SEB",
+      "status": "scheduled",
+      "created_at": "2026-11-02T08:30:34.090Z",
+      "updated_at": "2026-11-02T08:30:34.144Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/0y3cms1p430b",
+      "started_at": "2026-11-02T08:30:34.085Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "118pfdmyr6qs",
+          "status": "scheduled",
+          "body": "Swish - SEB has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "h5qk9twbmkz5",
+          "created_at": "2026-11-02T08:30:34.142Z",
+          "updated_at": "2026-11-02T08:30:34.142Z",
+          "display_at": "2026-11-02T08:30:34.142Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-13T01:00:00.000Z",
+      "scheduled_until": "2026-12-13T06:00:00.000Z"
+    },
+    {
+      "id": "2b25h5j1pr6w",
+      "name": "Scheduled maintenance for MB WAY",
+      "status": "scheduled",
+      "created_at": "2026-12-07T00:20:39.402Z",
+      "updated_at": "2026-12-07T00:20:39.568Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/t7q1t0pl7ttf",
+      "started_at": "2026-12-07T00:20:39.397Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "zwdn54cn6qym",
+          "status": "scheduled",
+          "body": "MB WAY has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "2b25h5j1pr6w",
+          "created_at": "2026-12-07T00:20:39.565Z",
+          "updated_at": "2026-12-07T00:20:39.565Z",
+          "display_at": "2026-12-07T00:20:39.565Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-14T03:00:00.000Z",
+      "scheduled_until": "2026-12-14T04:30:00.000Z"
+    },
+    {
+      "id": "b15wslm49njm",
+      "name": "Scheduled maintenance for Multibanco",
+      "status": "scheduled",
+      "created_at": "2026-12-07T00:20:38.846Z",
+      "updated_at": "2026-12-07T00:20:39.001Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/7byf4nqm1bbr",
+      "started_at": "2026-12-07T00:20:38.842Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "n0786nrbfczr",
+          "status": "scheduled",
+          "body": "Multibanco has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "b15wslm49njm",
+          "created_at": "2026-12-07T00:20:38.998Z",
+          "updated_at": "2026-12-07T00:20:38.998Z",
+          "display_at": "2026-12-07T00:20:38.998Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-14T03:00:00.000Z",
+      "scheduled_until": "2026-12-14T04:30:00.000Z"
+    },
+    {
+      "id": "nfthtrkt8yhc",
+      "name": "Scheduled maintenance for Swish - SEB",
+      "status": "scheduled",
+      "created_at": "2026-12-07T10:10:36.079Z",
+      "updated_at": "2026-12-07T10:10:36.186Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/6ctr7n2hrhzg",
+      "started_at": "2026-12-07T10:10:36.073Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "5zs84w5m38gk",
+          "status": "scheduled",
+          "body": "Swish - SEB has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "nfthtrkt8yhc",
+          "created_at": "2026-12-07T10:10:36.183Z",
+          "updated_at": "2026-12-07T10:10:36.183Z",
+          "display_at": "2026-12-07T10:10:36.183Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2027-01-17T01:00:00.000Z",
+      "scheduled_until": "2027-01-17T06:00:00.000Z"
+    },
+    {
+      "id": "v1hdnr1bvyyr",
+      "name": "Scheduled maintenance for TWINT",
+      "status": "in_progress",
+      "created_at": "2026-11-26T08:30:34.872Z",
+      "updated_at": "2026-12-07T21:00:08.010Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/chpmygzhv81h",
+      "started_at": "2026-11-26T08:30:34.868Z",
+      "page_id": "d5zv7xbys5v3",
+      "incident_updates": [
+        {
+          "id": "6wnwf7zb5c23",
+          "status": "in_progress",
+          "body": "Scheduled maintenance is currently in progress. We will provide updates as necessary.",
+          "incident_id": "v1hdnr1bvyyr",
+          "created_at": "2026-12-07T21:00:07.948Z",
+          "updated_at": "2026-12-07T21:00:07.948Z",
+          "display_at": "2026-12-07T21:00:07.948Z",
+          "affected_components": null,
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "qml9jkt9ht9g",
+          "status": "scheduled",
+          "body": "TWINT has an upcoming scheduled maintenance.\n\nNote: Stripe retrieves payment method planned maintenance information from payment method partners and the information may not be complete, accurate, or up to date.",
+          "incident_id": "v1hdnr1bvyyr",
+          "created_at": "2026-11-26T08:30:34.923Z",
+          "updated_at": "2026-11-26T08:30:34.923Z",
+          "display_at": "2026-11-26T08:30:34.923Z",
+          "affected_components": [
+            {
+              "code": "glvywj51z2g9",
+              "name": "Acquirers and payment methods",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "glvywj51z2g9",
+          "name": "Acquirers and payment methods",
+          "status": "operational",
+          "created_at": "2023-05-25T21:28:17.189Z",
+          "updated_at": "2026-11-27T11:50:52.649Z",
+          "position": 6,
+          "description": "Banks, card networks, and local payments",
+          "showcase": false,
+          "start_date": "2023-05-25",
+          "group_id": null,
+          "page_id": "d5zv7xbys5v3",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-07T21:00:00.000Z",
+      "scheduled_until": "2026-12-08T00:00:00.000Z"
+    }
+  ],
+  "status": {
+    "indicator": "none",
+    "description": "All Systems Operational"
+  }
+}

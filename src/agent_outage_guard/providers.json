@@ -1,0 +1,583 @@
+{
+  "providers": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "status_url": "https://www.githubstatus.com",
+      "commands": ["git", "gh"],
+      "mcp_servers": ["github", "plugin_github_github"],
+      "hosts": [
+        "github.com",
+        "api.github.com",
+        "ghcr.io",
+        "uploads.github.com",
+        "raw.githubusercontent.com",
+        "objects.githubusercontent.com"
+      ],
+      "default_components": ["API Requests", "Git Operations"],
+      "host_components": {
+        "github.com": ["Git Operations"],
+        "api.github.com": ["API Requests"],
+        "ghcr.io": ["Packages"]
+      },
+      "subcommands": {
+        "git:push": ["Git Operations"],
+        "git:pull": ["Git Operations"],
+        "git:fetch": ["Git Operations"],
+        "git:clone": ["Git Operations"],
+        "git:ls-remote": ["Git Operations"],
+        "git:submodule": ["Git Operations"],
+        "git:lfs": ["Git Operations"],
+        "gh:run": ["Actions", "API Requests"],
+        "gh:workflow": ["Actions", "API Requests"],
+        "gh:cache": ["Actions", "API Requests"],
+        "gh:pr": ["Pull Requests", "API Requests", "Git Operations"],
+        "gh:issue": ["Issues", "API Requests"],
+        "gh:release": ["Packages", "API Requests", "Git Operations"],
+        "gh:repo": ["Git Operations", "API Requests"],
+        "gh:api": ["API Requests"],
+        "gh:auth": ["API Requests"],
+        "gh:gist": ["API Requests"],
+        "gh:codespace": ["Codespaces", "API Requests"],
+        "gh:pages": ["Pages", "API Requests"]
+      }
+    },
+    {
+      "id": "npm",
+      "name": "npm",
+      "status_url": "https://status.npmjs.org",
+      "commands": ["npm", "pnpm", "yarn", "bun", "npx", "pnpx", "bunx"],
+      "hosts": ["registry.npmjs.org", "npmjs.org", "www.npmjs.com"],
+      "default_components": ["Package installation"],
+      "subcommands": {
+        "install": ["Package installation"],
+        "i": ["Package installation"],
+        "add": ["Package installation"],
+        "ci": ["Package installation"],
+        "update": ["Package installation"],
+        "up": ["Package installation"],
+        "upgrade": ["Package installation"],
+        "dlx": ["Package installation"],
+        "create": ["Package installation"],
+        "outdated": ["Package installation"],
+        "audit": ["Security Audit", "Package installation"],
+        "view": ["Package installation"],
+        "info": ["Package installation"],
+        "search": ["Package search"],
+        "publish": ["Package publishing"],
+        "login": ["Package publishing"],
+        "whoami": ["Package publishing"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "status_url": "https://www.cloudflarestatus.com",
+      "commands": ["wrangler", "cloudflared"],
+      "mcp_servers": ["cloudflare"],
+      "hosts": ["api.cloudflare.com", "dash.cloudflare.com", "workers.dev", "pages.dev"],
+      "default_components": ["Workers", "API"],
+      "subcommands": {
+        "wrangler:deploy": ["Workers", "Workers Builds", "Workers Assets", "API"],
+        "wrangler:publish": ["Workers", "Workers Builds", "API"],
+        "wrangler:d1": ["D1", "Workers", "API"],
+        "wrangler:r2": ["R2", "Workers", "API"],
+        "wrangler:kv": ["Workers KV", "Workers", "API"],
+        "wrangler:queues": ["Queues", "Workers", "API"],
+        "wrangler:pages": ["Pages", "Workers", "API"],
+        "wrangler:secret": ["Workers", "API"],
+        "wrangler:login": ["Access", "API"],
+        "wrangler:whoami": ["API"],
+        "wrangler:tail": ["Workers", "API"],
+        "cloudflared:tunnel": ["Tunnel", "Zero Trust"],
+        "cloudflared:access": ["Access", "Zero Trust"]
+      },
+      "require_subcommand_match": true,
+      "ignore_component_patterns": ["\\([A-Z]{3}\\)\\s*$"]
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "status_url": "https://www.vercel-status.com",
+      "commands": ["vercel", "vc"],
+      "mcp_servers": ["vercel"],
+      "hosts": ["api.vercel.com", "vercel.com"],
+      "default_components": ["Builds", "API", "Deploy Hooks"],
+      "subcommands": {
+        "deploy": ["Builds", "API", "Deploy Hooks"],
+        "pull": ["API"],
+        "env": ["API"],
+        "promote": ["Builds", "API"],
+        "rollback": ["Builds", "API"],
+        "domains": ["API"],
+        "dns": ["API"],
+        "login": ["API"],
+        "whoami": ["API"],
+        "link": ["API"],
+        "logs": ["Logs", "API"]
+      },
+      "require_subcommand_match": true,
+      "ignore_component_patterns": ["^[A-Z]{3}\\d+\\s+-"]
+    },
+    {
+      "id": "fly",
+      "name": "Fly.io",
+      "status_url": "https://status.flyio.net",
+      "commands": ["fly", "flyctl"],
+      "hosts": ["api.fly.io", "api.machines.dev", "registry.fly.io"],
+      "default_components": ["Machines API", "Customer Applications"],
+      "subcommands": {
+        "deploy": ["Machines API", "Customer Applications"],
+        "launch": ["Machines API", "Customer Applications"],
+        "machines": ["Machines API"],
+        "machine": ["Machines API"],
+        "apps": ["Machines API", "Customer Applications"],
+        "status": ["Machines API", "Customer Applications"],
+        "logs": ["Machines API", "Customer Applications"],
+        "secrets": ["Machines API"],
+        "scale": ["Machines API"],
+        "volumes": ["Machines API"],
+        "auth": ["Machines API"],
+        "ssh": ["Machines API", "Customer Applications"]
+      },
+      "require_subcommand_match": true,
+      "ignore_component_patterns": ["^[A-Z]{3}\\s+-"]
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "status_url": "https://status.supabase.com",
+      "commands": ["supabase"],
+      "mcp_servers": ["supabase"],
+      "hosts": ["api.supabase.com", "supabase.co"],
+      "default_components": ["Auth", "Dashboard"],
+      "subcommands": {
+        "link": ["Auth", "Dashboard"],
+        "login": ["Auth", "Dashboard"],
+        "functions": ["Dashboard"],
+        "projects": ["Dashboard"],
+        "orgs": ["Dashboard"],
+        "secrets": ["Dashboard"],
+        "db": ["Dashboard"]
+      },
+      "require_subcommand_match": true,
+      "ignore_component_patterns": ["^(?:ap|ca|eu|sa|us)-[a-z]+-\\d+$"]
+    },
+    {
+      "id": "pypi",
+      "name": "PyPI",
+      "status_url": "https://status.python.org",
+      "commands": ["pip", "pip3", "uv", "poetry", "twine"],
+      "hosts": ["pypi.org", "files.pythonhosted.org", "upload.pypi.org"],
+      "default_components": [
+        "pypi.org - General",
+        "pypi.org - CDN",
+        "pypi.org - Backends",
+        "files.pythonhosted.org - Files"
+      ],
+      "subcommands": {
+        "pip:install": ["pypi.org - General", "pypi.org - CDN", "pypi.org - Backends", "files.pythonhosted.org - Files"],
+        "pip:download": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "pip3:install": ["pypi.org - General", "pypi.org - CDN", "pypi.org - Backends", "files.pythonhosted.org - Files"],
+        "pip3:download": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "uv:pip": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "uv:add": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "uv:sync": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "uv:lock": ["pypi.org - General", "pypi.org - CDN", "pypi.org - Backends"],
+        "uv:publish": ["pypi.org - General", "pypi.org - Backends"],
+        "poetry:install": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "poetry:add": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "poetry:update": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
+        "poetry:publish": ["pypi.org - General", "pypi.org - Backends"],
+        "twine:upload": ["pypi.org - General", "pypi.org - Backends"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "posthog",
+      "mcp_servers": ["posthog"],
+      "name": "PostHog",
+      "status_url": "https://www.posthogstatus.com",
+      "format": "incident_io",
+      "commands": ["posthog", "posthog-cli"],
+      "hosts": [
+        "app.posthog.com",
+        "us.posthog.com",
+        "eu.posthog.com",
+        "us.i.posthog.com",
+        "eu.i.posthog.com"
+      ]
+    },
+    {
+      "id": "stripe",
+      "mcp_servers": ["stripe"],
+      "name": "Stripe",
+      "status_url": "https://www.stripestatus.com",
+      "commands": ["stripe"],
+      "hosts": ["api.stripe.com", "files.stripe.com"],
+      "default_components": ["Stripe API", "Stripe core components"]
+    },
+    {
+      "id": "docker",
+      "name": "Docker Hub",
+      "status_url": "https://www.dockerstatus.com",
+      "commands": ["docker"],
+      "hosts": ["registry-1.docker.io", "auth.docker.io", "index.docker.io", "hub.docker.com"],
+      "default_components": ["Docker Hub Registry", "Docker Authentication"],
+      "subcommands": {
+        "pull": ["Docker Hub Registry", "Docker Authentication"],
+        "push": ["Docker Hub Registry", "Docker Authentication"],
+        "login": ["Docker Authentication", "Docker Hub Web Services"],
+        "search": ["Docker Hub Registry", "Docker Hub Web Services"],
+        "manifest": ["Docker Hub Registry"],
+        "buildx": ["Docker Hub Registry", "Docker Build Cloud"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "crates",
+      "name": "crates.io",
+      "status_url": "https://status.crates.io",
+      "commands": ["cargo"],
+      "hosts": ["crates.io", "index.crates.io", "static.crates.io"],
+      "default_components": ["crates.io"],
+      "subcommands": {
+        "add": ["crates.io"],
+        "install": ["crates.io"],
+        "fetch": ["crates.io"],
+        "update": ["crates.io"],
+        "publish": ["crates.io"],
+        "search": ["crates.io"],
+        "login": ["crates.io"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "linear",
+      "mcp_servers": ["linear"],
+      "name": "Linear",
+      "status_url": "https://linearstatus.com",
+      "commands": ["linear"],
+      "hosts": ["api.linear.app", "linear.app"],
+      "default_components": ["US Region – Linear API", "EU Region – Linear API"]
+    },
+    {
+      "id": "netlify",
+      "name": "Netlify",
+      "status_url": "https://www.netlifystatus.com",
+      "commands": ["netlify", "ntl"],
+      "hosts": ["api.netlify.com", "app.netlify.com"],
+      "default_components": ["Build Pipeline", "Netlify Application UI"],
+      "subcommands": {
+        "deploy": ["Build Pipeline", "High-Performance Edge Network", "Standard Edge Network"],
+        "build": ["Build Pipeline"],
+        "env": ["Netlify Application UI"],
+        "link": ["Netlify Application UI"],
+        "login": ["Netlify Application UI"],
+        "api": ["Netlify Application UI"],
+        "sites": ["Netlify Application UI"],
+        "functions": ["Build Pipeline"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "render",
+      "name": "Render",
+      "status_url": "https://status.render.com",
+      "commands": ["render"],
+      "hosts": ["api.render.com", "dashboard.render.com"],
+      "default_components": ["Web Services", "Render Dashboard"],
+      "subcommands": {
+        "deploy": ["Web Services", "Render Dashboard"],
+        "deploys": ["Web Services", "Render Dashboard"],
+        "services": ["Web Services", "Render Dashboard"],
+        "logs": ["Web Services"],
+        "login": ["Render Dashboard"],
+        "blueprint": ["Web Services", "Render Dashboard"],
+        "workspace": ["Render Dashboard"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "sentry",
+      "mcp_servers": ["sentry"],
+      "name": "Sentry",
+      "status_url": "https://status.sentry.io",
+      "commands": ["sentry-cli"],
+      "hosts": ["sentry.io", "us.sentry.io", "de.sentry.io"],
+      "default_components": ["API", "US Error Ingestion", "EU Error Ingestion"]
+    },
+    {
+      "id": "expo",
+      "name": "Expo",
+      "status_url": "https://status.expo.dev",
+      "commands": ["eas", "expo"],
+      "hosts": ["api.expo.dev", "expo.dev"],
+      "default_components": ["EAS Build", "EAS Submit", "EAS Update", "Dev Tools API"],
+      "subcommands": {
+        "eas:build": ["EAS Build", "Dev Tools API"],
+        "eas:submit": ["EAS Submit", "Dev Tools API"],
+        "eas:update": ["EAS Update", "Dev Tools API"],
+        "eas:deploy": ["Dev Tools API"],
+        "eas:login": ["Dev Tools API"],
+        "eas:whoami": ["Dev Tools API"],
+        "eas:env": ["Dev Tools API"],
+        "eas:secret": ["Dev Tools API"],
+        "eas:project": ["Dev Tools API"],
+        "expo:login": ["Dev Tools API"],
+        "expo:whoami": ["Dev Tools API"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "convex",
+      "name": "Convex",
+      "status_url": "https://status.convex.dev",
+      "commands": ["convex"],
+      "hosts": ["api.convex.dev", "convex.cloud", "convex.site"],
+      "default_components": ["Free & Starter", "Professional", "Business"],
+      "subcommands": {
+        "deploy": ["Free & Starter", "Professional", "Business"],
+        "env": ["Free & Starter", "Professional", "Business"],
+        "import": ["Free & Starter", "Professional", "Business"],
+        "export": ["Free & Starter", "Professional", "Business"],
+        "logs": ["Free & Starter", "Professional", "Business"],
+        "login": ["Free & Starter", "Professional", "Business"],
+        "run": ["Free & Starter", "Professional", "Business"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "planetscale",
+      "name": "PlanetScale",
+      "status_url": "https://www.planetscalestatus.com",
+      "commands": ["pscale"],
+      "hosts": ["api.planetscale.com", "connect.psdb.cloud"],
+      "subcommands": {
+        "connect": [],
+        "deploy-request": [],
+        "branch": [],
+        "database": [],
+        "password": [],
+        "auth": [],
+        "shell": [],
+        "backup": []
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "digitalocean",
+      "name": "DigitalOcean",
+      "status_url": "https://status.digitalocean.com",
+      "commands": ["doctl"],
+      "hosts": ["api.digitalocean.com"],
+      "default_components": ["API"]
+    },
+    {
+      "id": "pulumi",
+      "name": "Pulumi",
+      "status_url": "https://status.pulumi.com",
+      "commands": ["pulumi"],
+      "hosts": ["api.pulumi.com"],
+      "default_components": ["API", "Deployments"],
+      "subcommands": {
+        "up": ["API", "Deployments"],
+        "preview": ["API"],
+        "refresh": ["API"],
+        "destroy": ["API", "Deployments"],
+        "login": ["API"],
+        "stack": ["API"],
+        "config": ["API"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "status_url": "https://status.tailscale.com",
+      "commands": ["tailscale"],
+      "hosts": ["api.tailscale.com", "controlplane.tailscale.com", "login.tailscale.com"],
+      "default_components": ["Coordination service", "API (api.tailscale.com)", "DERP relay servers"],
+      "subcommands": {
+        "up": ["Coordination service", "DERP relay servers"],
+        "login": ["Coordination service", "API (api.tailscale.com)"],
+        "status": ["Coordination service"],
+        "ping": ["Coordination service", "DERP relay servers"],
+        "ssh": ["Coordination service", "DERP relay servers"],
+        "funnel": ["Coordination service", "DERP relay servers"],
+        "serve": ["Coordination service"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "buildkite",
+      "name": "Buildkite",
+      "status_url": "https://www.buildkitestatus.com",
+      "commands": ["bk"],
+      "hosts": ["api.buildkite.com", "agent.buildkite.com"],
+      "default_components": ["REST API"],
+      "subcommands": {
+        "build": ["REST API"],
+        "pipeline": ["REST API"],
+        "job": ["REST API"],
+        "agent": ["REST API"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "sanity",
+      "name": "Sanity",
+      "status_url": "https://www.sanity-status.com",
+      "commands": ["sanity"],
+      "hosts": ["api.sanity.io", "apicdn.sanity.io", "cdn.sanity.io"],
+      "default_components": ["api.sanity.io", "apicdn.sanity.io", "Authentication"],
+      "subcommands": {
+        "deploy": ["api.sanity.io", "Authentication"],
+        "dataset": ["api.sanity.io", "apicdn.sanity.io"],
+        "documents": ["api.sanity.io"],
+        "login": ["Authentication"],
+        "manage": ["Authentication"],
+        "migration": ["api.sanity.io"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "snyk",
+      "name": "Snyk",
+      "status_url": "https://status.snyk.io",
+      "commands": ["snyk"],
+      "hosts": ["api.snyk.io", "snyk.io"],
+      "default_components": ["Snyk Open Source", "Snyk API & Web"],
+      "subcommands": {
+        "test": ["Snyk Open Source", "Snyk API & Web"],
+        "monitor": ["Snyk Open Source", "Snyk API & Web"],
+        "code": ["Snyk Code", "Snyk API & Web"],
+        "container": ["Snyk Container", "Snyk API & Web"],
+        "iac": ["Snyk IaC", "Snyk API & Web"],
+        "auth": ["Snyk API & Web"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB Atlas",
+      "status_url": "https://status.mongodb.com",
+      "commands": ["atlas"],
+      "hosts": ["cloud.mongodb.com", "account.mongodb.com"],
+      "default_components": ["MongoDB Cloud"]
+    },
+    {
+      "id": "aws",
+      "name": "Amazon Web Services",
+      "status_url": "https://health.aws.amazon.com/health/status",
+      "format": "aws_health",
+      "commands": ["aws"],
+      "hosts": ["amazonaws.com", "api.aws", "s3.amazonaws.com", "eks.amazonaws.com"],
+      "host_components": {
+        "s3.amazonaws.com": ["Amazon Simple Storage Service"],
+        "eks.amazonaws.com": ["Amazon Elastic Kubernetes Service"]
+      },
+      "subcommands": {
+        "aws:s3": ["Amazon Simple Storage Service"],
+        "aws:s3api": ["Amazon Simple Storage Service"],
+        "aws:ec2": ["Amazon Elastic Compute Cloud"],
+        "aws:ecr": ["Amazon Elastic Container Registry"],
+        "aws:ecs": ["Amazon Elastic Container Service"],
+        "aws:eks": ["Amazon Elastic Kubernetes Service"],
+        "aws:lambda": ["AWS Lambda"],
+        "aws:dynamodb": ["Amazon DynamoDB"],
+        "aws:cloudformation": ["AWS CloudFormation"],
+        "aws:route53": ["Amazon Route 53"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "gcp",
+      "name": "Google Cloud",
+      "status_url": "https://status.cloud.google.com",
+      "format": "gcp_health",
+      "commands": ["gcloud"],
+      "hosts": ["googleapis.com", "pkg.dev", "gcr.io", "run.app", "run.googleapis.com", "storage.googleapis.com"],
+      "host_components": {
+        "pkg.dev": ["Artifact Registry"],
+        "run.googleapis.com": ["Cloud Run"],
+        "run.app": ["Cloud Run"],
+        "storage.googleapis.com": ["Google Cloud Storage"]
+      },
+      "subcommands": {
+        "gcloud:artifacts": ["Artifact Registry"],
+        "gcloud:builds": ["Cloud Build"],
+        "gcloud:compute": ["Google Compute Engine"],
+        "gcloud:container": ["Google Kubernetes Engine"],
+        "gcloud:functions": ["Cloud Run functions"],
+        "gcloud:iam": ["Identity and Access Management"],
+        "gcloud:pubsub": ["Google Cloud Pub/Sub"],
+        "gcloud:run": ["Cloud Run"],
+        "gcloud:sql": ["Google Cloud SQL"],
+        "gcloud:storage": ["Google Cloud Storage"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "azure",
+      "name": "Microsoft Azure",
+      "status_url": "https://azure.status.microsoft/en-us/status",
+      "format": "azure_rss",
+      "commands": ["az"],
+      "hosts": ["management.azure.com", "azurecr.io", "azmk8s.io", "core.windows.net", "azurewebsites.net"],
+      "subcommands": {
+        "az:acr": [],
+        "az:aks": [],
+        "az:deployment": [],
+        "az:functionapp": [],
+        "az:group": [],
+        "az:keyvault": [],
+        "az:network": [],
+        "az:resource": [],
+        "az:storage": [],
+        "az:vm": [],
+        "az:webapp": []
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "rubygems",
+      "name": "RubyGems",
+      "status_url": "https://status.rubygems.org",
+      "commands": ["bundle"],
+      "hosts": ["rubygems.org", "rubygems.global.ssl.fastly.net"],
+      "default_components": ["Gem Downloads", "Gem Index API", "Dependency API"],
+      "subcommands": {
+        "bundle:install": ["Gem Downloads", "Gem Index API", "Dependency API"],
+        "bundle:update": ["Gem Downloads", "Gem Index API", "Dependency API"],
+        "bundle:lock": ["Gem Index API", "Dependency API"]
+      },
+      "require_subcommand_match": true
+    },
+    {
+      "id": "instatus",
+      "name": "Instatus",
+      "status_url": "https://instat.us",
+      "format": "instatus",
+      "commands": ["curl", "wget"],
+      "hosts": ["api.instatus.com", "instatus.com", "instat.us"]
+    },
+    {
+      "id": "statusio",
+      "name": "Status.io",
+      "status_url": "https://status.status.io/pages/51f6f2088643809b7200000d",
+      "format": "status_io",
+      "commands": ["curl", "wget"],
+      "hosts": ["api.status.io", "status.status.io"]
+    },
+    {
+      "id": "betterstack",
+      "name": "Better Stack",
+      "status_url": "https://status.betterstack.com",
+      "format": "better_stack",
+      "commands": ["curl", "wget"],
+      "hosts": ["betterstack.com", "betteruptime.com"]
+    }
+  ]
+}

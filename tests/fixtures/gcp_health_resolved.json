@@ -1,0 +1,14 @@
+[
+  {
+    "id": "mSFVt6PiP557bjRyYsut",
+    "begin": "2026-10-08T11:00:00+00:00",
+    "end": "2026-10-09T16:46:00+00:00",
+    "modified": "2026-10-14T07:24:12+00:00",
+    "status_impact": "SERVICE_DISRUPTION",
+    "service_name": "Google Cloud Storage",
+    "affected_products": [
+      {"title": "Google Cloud Storage", "id": "UwaYoXQ5bHYHG6EdiPB8", "current_title": "Google Cloud Storage"}
+    ],
+    "most_recent_update": {"status": "AVAILABLE"}
+  }
+]

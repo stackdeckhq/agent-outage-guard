@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/agent-outage-guard\" hook --client claude",
+            "timeout": 8
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/agent-outage-guard\" hook --client claude",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "name": "agent-outage-guard",
+  "description": "Check public provider status feeds after watched tools fail."
+}

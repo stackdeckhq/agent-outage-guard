@@ -1,0 +1,14 @@
+[
+  {
+    "arn": "arn:aws:health:me-central-1::event/MULTIPLE_SERVICES/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE_5E6B8_EF2498889B5",
+    "date": "1772369485",
+    "status": "3",
+    "service": "multipleservices-me-central-1",
+    "service_name": "Multiple services",
+    "region_name": "UAE",
+    "impacted_services": {
+      "s3-me-central-1": {"service_name": "Amazon Simple Storage Service", "current": "3", "max": "3"},
+      "ec2-me-central-1": {"service_name": "Amazon Elastic Compute Cloud", "current": "3", "max": "3"}
+    }
+  }
+]

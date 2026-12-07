@@ -114,8 +114,8 @@ Claude Code and Codex also register a matcher for `mcp__<server>__<tool>`. A kno
 
 ### Known limits
 
-- Claude Code documents Bash's `run_in_background` option. Delivery of `PostToolUseFailure` when a background command later exits unsuccessfully is not verified.
-- Codex documents that a later `write_stdin` poll can deliver the original Bash command's `PostToolUse` event when it finishes. End-to-end notices for failed background commands are not verified. [Codex hook tool coverage](https://developers.openai.com/codex/hooks#tool-coverage)
+- **Claude Code background commands:** Verified on Claude Code 2.1.337: starting a Bash command with `run_in_background: true` fires `PostToolUse` immediately with empty output and a `backgroundTaskId`, and `PostToolUseFailure` does not fire when the background command later exits non-zero. Failed background commands do not trigger outage notices in Claude Code.
+- **Codex background commands:** Codex documents that a later `write_stdin` poll can deliver the original Bash command's `PostToolUse` event when it finishes, but end-to-end notices for failed background commands remain unverified (headless `codex exec` 0.174.0 does not execute untrusted hooks without interactive `/hooks` trust). [Codex hook tool coverage](https://developers.openai.com/codex/hooks#tool-coverage)
 
 ## Troubleshooting
 

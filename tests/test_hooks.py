@@ -100,6 +100,74 @@ class McpHookTests(unittest.TestCase):
                 )
                 self.assertIn("GitHub", outcome["hookSpecificOutput"]["additionalContext"])
 
+    def test_antigravity_mcp_failure_emits_outage_notice_on_pre_invocation(self) -> None:
+        summary = json.loads(json.dumps(GITHUB_OUTAGE_SUMMARY).replace("Actions", "API Requests"))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Successful MCP call writes nothing.
+            handle_hook_payload(
+                {
+                    "hookEventName": "PostToolUse",
+                    "conversationId": "ag-mcp",
+                    "stepIdx": 3,
+                    "toolCall": {"name": "mcp_github_search_repositories", "args": {}},
+                },
+                client="antigravity",
+                cache_dir=root,
+            )
+            self.assertEqual(list((root / "pending").rglob("*.json")), [])
+
+            # Upstream failure on known MCP server queues and emits on PreInvocation.
+            handle_hook_payload(
+                {
+                    "hookEventName": "PostToolUse",
+                    "conversationId": "ag-mcp",
+                    "stepIdx": 4,
+                    "error": "HTTP 503 Service Unavailable from api.github.com",
+                    "toolCall": {"name": "mcp_github_search_repositories", "args": {}},
+                },
+                client="antigravity",
+                cache_dir=root,
+            )
+            result = handle_hook_payload(
+                {"hookEventName": "PreInvocation", "conversationId": "ag-mcp"},
+                client="antigravity",
+                cache_dir=root,
+                fetcher=lambda _url, _timeout: summary,
+            )
+            self.assertIn("GitHub", result["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+            # Single-underscore prefix requires error host and ignores empty tool suffixes
+            # so an unregistered mcp_github_enterprise_search cannot falsely blame public GitHub.
+            for tool_name, err_text in (
+                ("mcp_github_", "HTTP 503 Service Unavailable from api.github.com"),
+                ("mcp_github_enterprise_search", "HTTP 503 Service Unavailable"),
+                (
+                    "mcp_github_enterprise_search",
+                    "HTTP 503 Service Unavailable from ghe.corp.example",
+                ),
+            ):
+                handle_hook_payload(
+                    {
+                        "hookEventName": "PostToolUse",
+                        "conversationId": "ag-mcp-enterprise",
+                        "stepIdx": 5,
+                        "error": err_text,
+                        "toolCall": {"name": tool_name, "args": {}},
+                    },
+                    client="antigravity",
+                    cache_dir=root,
+                )
+            self.assertEqual(
+                handle_hook_payload(
+                    {"hookEventName": "PreInvocation", "conversationId": "ag-mcp-enterprise"},
+                    client="antigravity",
+                    cache_dir=root,
+                    fetcher=lambda _url, _timeout: summary,
+                ),
+                {},
+            )
+
     def test_mcp_validation_errors_and_successful_responses_never_fetch(self) -> None:
         with TemporaryDirectory() as tmp:
 
@@ -356,19 +424,201 @@ class TestHookAdapters(unittest.TestCase):
             raise TimeoutError("offline")
 
         with TemporaryDirectory() as tmp:
-            out = handle_hook_payload(
-                {
-                    "hook_event_name": "PostToolUseFailure",
-                    "session_id": "sess-offline",
-                    "tool_name": "Bash",
-                    "tool_input": {"command": "git push origin main"},
-                    "error": "fatal: unable to access 'https://github.com/org/repo.git/': HTTP 503 Service Unavailable",
-                },
+            # Both timeouts and 5xx responses stay silent when the status feed is unreachable
+            # (for example, offline or behind a broken HTTPS_PROXY returning 502/503).
+            for sid, err in (
+                (
+                    "sess-offline-timeout",
+                    "fatal: unable to access 'https://github.com/org/repo.git/': Connection timed out",
+                ),
+                (
+                    "sess-offline-503",
+                    "fatal: unable to access 'https://github.com/org/repo.git/': HTTP 503 Service Unavailable",
+                ),
+            ):
+                out = handle_hook_payload(
+                    {
+                        "hook_event_name": "PostToolUseFailure",
+                        "session_id": sid,
+                        "tool_name": "Bash",
+                        "tool_input": {"command": "git push origin main"},
+                        "error": err,
+                    },
+                    client="claude",
+                    cache_dir=Path(tmp),
+                    fetcher=offline_fetch,
+                )
+                self.assertEqual(out, {})
+
+    def test_repeated_upstream_failures_escalate_to_correlated_notice(self) -> None:
+        with TemporaryDirectory() as tmp:
+            payload = {
+                "hook_event_name": "PostToolUseFailure",
+                "session_id": "sess-cluster",
+                "tool_name": "Bash",
+                "tool_input": {"command": "gh pr view 10"},
+                "error": "HTTP 503 Service Unavailable from api.github.com",
+            }
+            first = handle_hook_payload(
+                payload,
                 client="claude",
                 cache_dir=Path(tmp),
-                fetcher=offline_fetch,
+                fetcher=lambda _u, _t: HEALTHY_SUMMARY,
             )
-            self.assertEqual(out, {})
+            self.assertIn(
+                "Possible upstream transport or 5xx error",
+                first["hookSpecificOutput"]["additionalContext"],
+            )
+
+            # Second failure respects cooldown (allows the one retry suggested above).
+            second = handle_hook_payload(
+                payload,
+                client="claude",
+                cache_dir=Path(tmp),
+                fetcher=lambda _u, _t: HEALTHY_SUMMARY,
+            )
+            self.assertEqual(second, {})
+
+            # Third failure within the window escalates once to a correlated notice.
+            third = handle_hook_payload(
+                payload,
+                client="claude",
+                cache_dir=Path(tmp),
+                fetcher=lambda _u, _t: HEALTHY_SUMMARY,
+            )
+            ctx = third["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("Repeated upstream errors from api.github.com", ctx)
+            self.assertIn("3 failures in the last 10 minutes", ctx)
+            self.assertIn("possible unreported outage", ctx)
+
+            # Fourth failure stays quiet under the escalated provider cluster cooldown.
+            fourth = handle_hook_payload(
+                payload,
+                client="claude",
+                cache_dir=Path(tmp),
+                fetcher=lambda _u, _t: HEALTHY_SUMMARY,
+            )
+            self.assertEqual(fourth, {})
+
+    def test_strict_upstream_lines_cover_git_remote_aws_and_pip_formats(self) -> None:
+        from agent_outage_guard.providers import DEFAULT_PROVIDERS
+        from agent_outage_guard.status import classify_error_evidence
+
+        by_id = {p.id: p for p in DEFAULT_PROVIDERS}
+        for pid, text in (
+            ("github", "remote: Internal Server Error from github.com"),
+            (
+                "aws",
+                "An error occurred (ServiceUnavailable) when calling S3 on s3.amazonaws.com: Service Unavailable",
+            ),
+            (
+                "pypi",
+                "WARNING: Retrying (Retry(total=1)) after connection broken by 'ReadTimeoutError': Connection timed out on pypi.org",
+            ),
+        ):
+            with self.subTest(provider=pid):
+                ev = classify_error_evidence(text, by_id[pid])
+                self.assertEqual(ev.kind, "upstream")
+                self.assertTrue(ev.strict_upstream)
+                self.assertIsNotNone(ev.matched_host)
+
+        # Non-GitHub providers also detect foreign-only error hosts.
+        cf_ev = classify_error_evidence(
+            "HTTP 503 Service Unavailable from https://private.corp.example/api",
+            by_id["cloudflare"],
+        )
+        self.assertTrue(cf_ev.foreign_host_only)
+
+    def test_antigravity_transcript_reader_caps_read_at_2_mib_and_skips_symlinks(self) -> None:
+        from agent_outage_guard.hooks import (
+            _TRANSCRIPT_MAX_TAIL_BYTES,
+            _read_antigravity_step_from_transcript,
+        )
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            transcript = root / "transcript.jsonl"
+            filler = json.dumps({"step_index": 1, "content": "x" * 4096}) + "\n"
+            repeats = (_TRANSCRIPT_MAX_TAIL_BYTES // len(filler)) + 32
+            tail_row = (
+                json.dumps(
+                    {
+                        "step_index": 999,
+                        "content": "Command exited with code 1.\nHTTP 503 from api.github.com",
+                    }
+                )
+                + "\n"
+            )
+            transcript.write_text(filler * repeats + tail_row, encoding="utf-8")
+            failed, content = _read_antigravity_step_from_transcript(str(transcript), 999)
+            self.assertTrue(failed)
+            self.assertIn("HTTP 503 from api.github.com", content)
+
+            link = root / "link.jsonl"
+            try:
+                link.symlink_to(transcript)
+            except OSError:
+                return
+            self.assertEqual(_read_antigravity_step_from_transcript(str(link), 999), (False, ""))
+
+    def test_severity_escalation_from_minor_to_major_bypasses_minor_cooldown(self) -> None:
+        minor = json.loads(json.dumps(GITHUB_OUTAGE_SUMMARY))
+        major = json.loads(json.dumps(GITHUB_OUTAGE_SUMMARY))
+        major["status"]["indicator"] = "major"
+        major["incidents"][0]["impact"] = "major"
+        major["components"][0]["status"] = "partial_outage"
+        payload = {
+            "hook_event_name": "PostToolUseFailure",
+            "session_id": "sess-escalate",
+            "tool_name": "Bash",
+            "tool_input": {"command": "gh run list"},
+            "error": "HTTP 503 Service Unavailable from api.github.com",
+        }
+        with TemporaryDirectory() as tmp:
+            first = handle_hook_payload(
+                payload, client="claude", cache_dir=Path(tmp), fetcher=lambda _u, _t: minor
+            )
+            self.assertIn("Degraded service", first["hookSpecificOutput"]["additionalContext"])
+            # Expire the 3-minute feed cache while keeping the 15-minute session cooldown intact.
+            for cache_file in Path(tmp).glob("status-*.json"):
+                cache_file.unlink()
+            escalated = handle_hook_payload(
+                payload, client="claude", cache_dir=Path(tmp), fetcher=lambda _u, _t: major
+            )
+            self.assertIn(
+                "Active external outage", escalated["hookSpecificOutput"]["additionalContext"]
+            )
+
+    def test_codex_mcp_supports_camelcase_tool_response_and_extended_error_codes(self) -> None:
+        summary = json.loads(json.dumps(GITHUB_OUTAGE_SUMMARY).replace("Actions", "API Requests"))
+        with TemporaryDirectory() as tmp:
+            out = handle_hook_payload(
+                {
+                    "hook_event_name": "PostToolUse",
+                    "tool_name": "mcp__github__search_repositories",
+                    "toolResponse": {
+                        "isError": True,
+                        "content": [{"type": "text", "text": "JSON-RPC -32603 internal error"}],
+                    },
+                },
+                client="codex",
+                cache_dir=Path(tmp),
+                fetcher=lambda _u, _t: summary,
+            )
+            self.assertIn("GitHub", out["hookSpecificOutput"]["additionalContext"])
+
+        from agent_outage_guard.providers import DEFAULT_PROVIDERS
+        from agent_outage_guard.status import classify_error_evidence
+
+        cf = next(p for p in DEFAULT_PROVIDERS if p.id == "cloudflare")
+        for text in (
+            "HTTP/2 522 Origin Connection Time-out from api.cloudflare.com",
+            "HTTP 529 Overloaded from api.cloudflare.com",
+            "TypeError: fetch failed: UND_ERR_CONNECT_TIMEOUT to api.cloudflare.com",
+            'Get "https://api.cloudflare.com/client/v4": unexpected EOF',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(classify_error_evidence(text, cf).kind, "upstream")
 
     def test_claude_emits_suspected_lag_advisory_on_host_5xx_when_status_green(self) -> None:
         with TemporaryDirectory() as tmp:

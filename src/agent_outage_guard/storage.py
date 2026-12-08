@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
 import stat
 import sys
+import tempfile
 import time
 from itertools import islice
 from pathlib import Path
@@ -16,10 +19,12 @@ _SWEEP_MARKER = ".sweep"
 _SWEEP_INTERVAL = 6 * 60 * 60
 _COOLDOWN_RETENTION = 7 * 86400
 _SWEEP_ENTRY_LIMIT = 64
+_MAX_FAILURE_TIMESTAMPS = 16
 _SCOPE_NAME = re.compile(r"[0-9a-f]{16}")
 _SEEN_NAME = re.compile(r"[0-9a-f]{16}\.seen")
 _STATUS_NAME = re.compile(r"status-[A-Za-z0-9_.-]+-[0-9a-f]{12}\.json|\.status-[\w-]+\.tmp")
 _PENDING_NAME = re.compile(r"(?:step|\d+)-\d+-\d+\.(?:json|claimed\.\d+)|\.guard-[\w-]+\.tmp")
+_FAILURE_NAME = re.compile(r"\.lock|[0-9a-f]{16}\.json|\.fail-[\w-]+\.tmp")
 
 
 class CachePurgeError(ValueError):
@@ -105,6 +110,13 @@ def _only_cache_entries(path: Path) -> bool:
                     for item in scope.iterdir()
                 ):
                     return False
+        elif entry.name == "failures" and _safe_entry(info, stat.S_IFDIR):
+            if any(
+                not _FAILURE_NAME.fullmatch(item.name)
+                or not _safe_entry(item.lstat(), stat.S_IFREG)
+                for item in entry.iterdir()
+            ):
+                return False
         else:
             return False
     return True
@@ -200,3 +212,122 @@ def sweep_cooldowns(path: Path, *, now: float | None = None) -> None:
             os.close(root_fd)
     except (ImportError, NotImplementedError, OSError, RuntimeError, ValueError):
         pass
+
+
+def _ensure_private_subdir(path: Path) -> bool:
+    """Create or verify a user-private 0700 directory without following symlinks."""
+    try:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            path.mkdir(mode=0o700)
+            info = path.lstat()
+        if not _safe_entry(info, stat.S_IFDIR):
+            return False
+        if os.name == "posix" and (info.st_mode & 0o077):
+            nofollow = getattr(os, "O_NOFOLLOW", 0)
+            directory = getattr(os, "O_DIRECTORY", 0)
+            if nofollow and directory:
+                dir_fd = os.open(path, os.O_RDONLY | directory | nofollow)
+                try:
+                    os.fchmod(dir_fd, 0o700)
+                finally:
+                    os.close(dir_fd)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def record_provider_failure(
+    cache_dir: Path,
+    scope_key: str,
+    *,
+    window_seconds: float = 600.0,
+    now: float | None = None,
+) -> int:
+    """Record one upstream failure timestamp for a provider/host scope and return the recent count."""
+    ts = time.time() if now is None else now
+    if window_seconds <= 0:
+        return 1
+    try:
+        if not ensure_cache_root(cache_dir):
+            return 1
+        failures_dir = cache_dir / "failures"
+        if not _ensure_private_subdir(failures_dir):
+            return 1
+
+        lock_fd: int | None = None
+        try:
+            import fcntl
+
+            nofollow = getattr(os, "O_NOFOLLOW", 0)
+            lock_fd = os.open(
+                failures_dir / ".lock",
+                os.O_RDWR | os.O_CREAT | nofollow,
+                0o600,
+            )
+            if _safe_entry(os.fstat(lock_fd), stat.S_IFREG):
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                os.close(lock_fd)
+                return 1
+        except BlockingIOError:
+            if lock_fd is not None:
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+            return 1
+        except (ImportError, NotImplementedError, OSError):
+            if lock_fd is not None:
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+                lock_fd = None
+
+        try:
+            key = hashlib.sha256(scope_key.encode("utf-8")).hexdigest()[:16]
+            record_path = failures_dir / f"{key}.json"
+            kept: list[float] = []
+            try:
+                if _safe_entry(record_path.lstat(), stat.S_IFREG):
+                    raw = json.loads(record_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict) and isinstance(raw.get("timestamps"), list):
+                        for item in raw["timestamps"]:
+                            if isinstance(item, (int, float)) and not isinstance(item, bool):
+                                val = float(item)
+                                if 0.0 <= ts - val <= window_seconds:
+                                    kept.append(val)
+            except (OSError, ValueError):
+                kept = []
+            kept.append(ts)
+            kept = kept[-_MAX_FAILURE_TIMESTAMPS:]
+
+            tmp_path: str | None = None
+            fd, tmp_path = tempfile.mkstemp(prefix=".fail-", suffix=".tmp", dir=str(failures_dir))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    json.dump({"timestamps": kept}, handle)
+                if os.name == "posix":
+                    try:
+                        os.chmod(tmp_path, 0o600)
+                    except OSError:
+                        pass
+                os.replace(tmp_path, record_path)
+                tmp_path = None
+            finally:
+                if tmp_path is not None:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+            return len(kept)
+        finally:
+            if lock_fd is not None:
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+    except (OSError, ValueError):
+        return 1

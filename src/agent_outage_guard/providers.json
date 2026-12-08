@@ -43,6 +43,58 @@
       }
     },
     {
+      "id": "gitlab",
+      "name": "GitLab",
+      "status_url": "https://status.gitlab.com",
+      "summary_url": "https://api.status.io/1.0/status/5b36dc6502d06804c08349f7",
+      "format": "status_io",
+      "commands": ["git", "glab"],
+      "mcp_servers": ["gitlab"],
+      "hosts": ["gitlab.com", "registry.gitlab.com"],
+      "default_components": ["Git Operations", "API"],
+      "host_components": {
+        "gitlab.com": ["Git Operations", "API"],
+        "registry.gitlab.com": ["Container Registry"]
+      },
+      "subcommands": {
+        "git:push": ["Git Operations"],
+        "git:pull": ["Git Operations"],
+        "git:fetch": ["Git Operations"],
+        "git:clone": ["Git Operations"],
+        "git:ls-remote": ["Git Operations"],
+        "git:submodule": ["Git Operations"],
+        "git:lfs": ["Git Operations"],
+        "glab:mr": ["API", "Git Operations"],
+        "glab:issue": ["API"],
+        "glab:ci": ["CI/CD", "API"],
+        "glab:release": ["API", "Git Operations"],
+        "glab:repo": ["Git Operations", "API"],
+        "glab:api": ["API"],
+        "glab:auth": ["API"]
+      }
+    },
+    {
+      "id": "bitbucket",
+      "name": "Bitbucket",
+      "status_url": "https://bitbucket.status.atlassian.com",
+      "commands": ["git"],
+      "hosts": ["bitbucket.org", "api.bitbucket.org"],
+      "default_components": ["Git via SSH", "Git via HTTPS", "API"],
+      "host_components": {
+        "bitbucket.org": ["Git via SSH", "Git via HTTPS"],
+        "api.bitbucket.org": ["API"]
+      },
+      "subcommands": {
+        "git:push": ["Git via SSH", "Git via HTTPS"],
+        "git:pull": ["Git via SSH", "Git via HTTPS"],
+        "git:fetch": ["Git via SSH", "Git via HTTPS"],
+        "git:clone": ["Git via SSH", "Git via HTTPS"],
+        "git:ls-remote": ["Git via SSH", "Git via HTTPS"],
+        "git:submodule": ["Git via SSH", "Git via HTTPS"],
+        "git:lfs": ["Git via SSH", "Git via HTTPS"]
+      }
+    },
+    {
       "id": "npm",
       "name": "npm",
       "status_url": "https://status.npmjs.org",
@@ -168,7 +220,7 @@
       "id": "pypi",
       "name": "PyPI",
       "status_url": "https://status.python.org",
-      "commands": ["pip", "pip3", "uv", "poetry", "twine"],
+      "commands": ["pip", "pip3", "uv", "uvx", "poetry", "twine"],
       "hosts": ["pypi.org", "files.pythonhosted.org", "upload.pypi.org"],
       "default_components": [
         "pypi.org - General",
@@ -186,6 +238,7 @@
         "uv:sync": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
         "uv:lock": ["pypi.org - General", "pypi.org - CDN", "pypi.org - Backends"],
         "uv:publish": ["pypi.org - General", "pypi.org - Backends"],
+        "uv:tool": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
         "poetry:install": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
         "poetry:add": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
         "poetry:update": ["pypi.org - General", "pypi.org - CDN", "files.pythonhosted.org - Files"],
@@ -520,64 +573,24 @@
       "require_subcommand_match": true
     },
     {
-      "id": "azure",
-      "name": "Microsoft Azure",
-      "status_url": "https://azure.status.microsoft/en-us/status",
-      "format": "azure_rss",
-      "commands": ["az"],
-      "hosts": ["management.azure.com", "azurecr.io", "azmk8s.io", "core.windows.net", "azurewebsites.net"],
-      "subcommands": {
-        "az:acr": [],
-        "az:aks": [],
-        "az:deployment": [],
-        "az:functionapp": [],
-        "az:group": [],
-        "az:keyvault": [],
-        "az:network": [],
-        "az:resource": [],
-        "az:storage": [],
-        "az:vm": [],
-        "az:webapp": []
-      },
-      "require_subcommand_match": true
-    },
-    {
       "id": "rubygems",
       "name": "RubyGems",
       "status_url": "https://status.rubygems.org",
-      "commands": ["bundle"],
+      "commands": ["bundle", "gem"],
       "hosts": ["rubygems.org", "rubygems.global.ssl.fastly.net"],
       "default_components": ["Gem Downloads", "Gem Index API", "Dependency API"],
       "subcommands": {
         "bundle:install": ["Gem Downloads", "Gem Index API", "Dependency API"],
         "bundle:update": ["Gem Downloads", "Gem Index API", "Dependency API"],
-        "bundle:lock": ["Gem Index API", "Dependency API"]
+        "bundle:lock": ["Gem Index API", "Dependency API"],
+        "gem:install": ["Gem Downloads", "Gem Index API", "Dependency API"],
+        "gem:update": ["Gem Downloads", "Gem Index API", "Dependency API"],
+        "gem:fetch": ["Gem Downloads", "Gem Index API"],
+        "gem:push": ["Gem Index API"],
+        "gem:search": ["Gem Index API"],
+        "gem:query": ["Gem Index API"]
       },
       "require_subcommand_match": true
-    },
-    {
-      "id": "instatus",
-      "name": "Instatus",
-      "status_url": "https://instat.us",
-      "format": "instatus",
-      "commands": ["curl", "wget"],
-      "hosts": ["api.instatus.com", "instatus.com", "instat.us"]
-    },
-    {
-      "id": "statusio",
-      "name": "Status.io",
-      "status_url": "https://status.status.io/pages/51f6f2088643809b7200000d",
-      "format": "status_io",
-      "commands": ["curl", "wget"],
-      "hosts": ["api.status.io", "status.status.io"]
-    },
-    {
-      "id": "betterstack",
-      "name": "Better Stack",
-      "status_url": "https://status.betterstack.com",
-      "format": "better_stack",
-      "commands": ["curl", "wget"],
-      "hosts": ["betterstack.com", "betteruptime.com"]
     }
   ]
 }

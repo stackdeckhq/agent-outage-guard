@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from agent_outage_guard.cli import main
-from agent_outage_guard.storage import ensure_cache_root, sweep_cooldowns
+from agent_outage_guard.storage import ensure_cache_root, record_provider_failure, sweep_cooldowns
 
 
 class CooldownSweepTests(unittest.TestCase):
@@ -64,6 +64,21 @@ class CooldownSweepTests(unittest.TestCase):
             self.assertTrue(link.is_symlink())
             self.assertTrue(target.exists())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permissions required")
+    def test_record_provider_failure_never_chmods_symlink_target(self) -> None:
+        import stat
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self.assertTrue(ensure_cache_root(root))
+            outside = Path(tmp) / "outside"
+            outside.mkdir(mode=0o755)
+            os.chmod(outside, 0o755)
+            (root / "failures").symlink_to(outside, target_is_directory=True)
+            self.assertEqual(record_provider_failure(root, "github:api.github.com"), 1)
+            self.assertEqual(stat.S_IMODE(outside.lstat().st_mode), 0o755)
+            self.assertEqual(list(outside.iterdir()), [])
+
 
 class PurgeTests(unittest.TestCase):
     def run_purge(self, root: Path, *args: str) -> tuple[int, str]:
@@ -90,6 +105,7 @@ class PurgeTests(unittest.TestCase):
             session.mkdir(parents=True)
             (session / "0123456789abcdef.seen").touch()
             (root / "pending").mkdir()
+            self.assertEqual(record_provider_failure(root, "github"), 1)
             code, out = self.run_purge(root, "--dry-run")
             self.assertEqual(code, 0, out)
             self.assertIn(str(root), out)

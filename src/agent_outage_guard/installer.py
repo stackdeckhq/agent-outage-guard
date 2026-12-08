@@ -268,11 +268,48 @@ def registered_hook_commands(path: Path, client: str) -> tuple[str, ...]:
     return tuple(commands)
 
 
+def _decode_encoded_powershell_executable(tokens: list[str]) -> str | None:
+    """Extract the target executable path from our Windows Codex -EncodedCommand wrapper."""
+    for idx, tok in enumerate(tokens[:-1]):
+        if tok.lower() == "-encodedcommand":
+            try:
+                script = base64.b64decode(tokens[idx + 1]).decode("utf-16-le")
+            except (ValueError, UnicodeDecodeError):
+                return ""
+            if not script.startswith("& '"):
+                return ""
+            quotes = "'\u2018\u2019\u201a\u201b"
+            rest = script[3:]
+            chars: list[str] = []
+            i = 0
+            while i < len(rest):
+                ch = rest[i]
+                if ch in quotes:
+                    if i + 1 < len(rest) and rest[i + 1] == ch:
+                        chars.append(ch)
+                        i += 2
+                        continue
+                    if ch == "'":
+                        return "".join(chars)
+                chars.append(ch)
+                i += 1
+            return ""
+    return None
+
+
 def hook_executable_exists(command: str) -> bool:
     try:
         tokens = shlex.split(command)
         if not tokens or not shutil.which(tokens[0]):
             return False
+        if ntpath.basename(tokens[0]).lower().removesuffix(".exe") in {"powershell", "pwsh"}:
+            inner = _decode_encoded_powershell_executable(tokens[1:])
+            if inner is not None:
+                if not inner:
+                    return False
+                return bool(shutil.which(inner)) or (
+                    Path(inner).is_file() and os.access(inner, os.R_OK)
+                )
         if _is_python_executable(tokens[0]) and tokens[1:2] != ["-m"]:
             return len(tokens) > 1 and Path(tokens[1]).is_file() and os.access(tokens[1], os.R_OK)
         return True
@@ -494,7 +531,17 @@ def install_antigravity(
                         "timeout": 5,
                     }
                 ],
-            }
+            },
+            {
+                "matcher": "^mcp_.*$",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": command,
+                        "timeout": 5,
+                    }
+                ],
+            },
         ],
         "PreInvocation": [
             {

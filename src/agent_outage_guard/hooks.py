@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import tempfile
 import time
 from collections.abc import Iterable
@@ -34,14 +35,24 @@ from agent_outage_guard.status import (
     debug_hook,
     default_cache_dir,
     ensure_private_dir,
+    format_correlated_outage_notice,
     format_maintenance_notice,
     format_outage_notice,
     format_suspected_lag_notice,
 )
-from agent_outage_guard.storage import ensure_cache_root, sweep_cooldowns
+from agent_outage_guard.storage import (
+    _PENDING_NAME,
+    _SCOPE_NAME,
+    _is_owned_cache,
+    ensure_cache_root,
+    record_provider_failure,
+    sweep_cooldowns,
+)
 
 DEFAULT_SESSION_COOLDOWN_SECONDS = 900.0
 DEFAULT_PENDING_TTL_SECONDS = 120.0
+DEFAULT_FAILURE_CLUSTER_WINDOW_SECONDS = 600.0
+DEFAULT_FAILURE_CLUSTER_THRESHOLD = 3
 _TRANSCRIPT_MAX_TAIL_BYTES = 2 * 1024 * 1024
 _AGY_EXIT_CODE_RE = re.compile(r"Command exited with code (\d+)\.?")
 _MCP_VALIDATION_RE = re.compile(
@@ -131,7 +142,7 @@ def _claim_session_key(
 def _report_dedupe_key(report: OutageReport) -> str:
     inc_ids = ",".join(sorted(inc.id for inc in report.incidents))
     comps = ",".join(sorted(report.degraded_components))
-    return f"outage:{report.provider.id}:{inc_ids}:{comps}"
+    return f"outage:{report.provider.id}:{report.impact}:{inc_ids}:{comps}"
 
 
 def _evaluate_analysis_failure(
@@ -157,8 +168,6 @@ def _evaluate_analysis_failure(
     evidence_by_provider: dict[str, ErrorEvidence] = {}
 
     for match in analysis.matches:
-        if match.provider.format == "azure_rss" and forced_state is None:
-            continue
         evidence = classify_error_evidence(error_text, match.provider)
         if (
             evidence.kind == "unknown"
@@ -188,8 +197,6 @@ def _evaluate_analysis_failure(
         tail = error_text[-65536:]
         for provider in fallback_providers:
             if provider.id in known_matches:
-                continue
-            if provider.format == "azure_rss" and forced_state is None:
                 continue
             recorded = fallback_evidence.get(provider.id) if fallback_evidence else None
             if find_provider_host(tail, provider.hosts):
@@ -262,18 +269,39 @@ def _evaluate_analysis_failure(
         return "\n\n".join(notice for notice in notices if notice)
 
     # No confirmed outage: emit an unconfirmed lag advisory ONLY if the status feed
-    # was verified healthy (never when offline/unavailable) AND stderr showed an
-    # explicit strict upstream error alongside a known provider host.
+    # was verified healthy (never when offline/unavailable or behind a broken proxy)
+    # AND stderr showed an explicit strict upstream error alongside a known provider host.
     for outcome in outcomes:
         if outcome.state != "healthy" or not outcome.allow_lag_advisory:
             continue
         prov = outcome.provider
         evidence = evidence_by_provider[prov.id]
         matched_host = evidence.matched_host
-        if evidence.kind == "upstream" and evidence.strict_upstream and matched_host:
-            dedupe_key = f"suspected:{prov.id}:{matched_host}"
-            if _claim_session_key(cdir, session_id, dedupe_key):
-                return format_suspected_lag_notice(prov, matched_host)
+        if evidence.kind != "upstream" or not evidence.strict_upstream or not matched_host:
+            continue
+        failure_count = (
+            record_provider_failure(
+                cdir,
+                f"{prov.id}:{matched_host}",
+                window_seconds=DEFAULT_FAILURE_CLUSTER_WINDOW_SECONDS,
+            )
+            if forced_state is None
+            else 1
+        )
+        suspected_key = f"suspected:{prov.id}:{matched_host}"
+        cluster_key = f"cluster:{prov.id}"
+        if failure_count >= DEFAULT_FAILURE_CLUSTER_THRESHOLD:
+            if _claim_session_key(cdir, session_id, cluster_key):
+                _claim_session_key(cdir, session_id, suspected_key)
+                return format_correlated_outage_notice(
+                    prov,
+                    matched_host,
+                    failure_count,
+                    window_minutes=int(DEFAULT_FAILURE_CLUSTER_WINDOW_SECONDS // 60),
+                )
+            continue
+        if _claim_session_key(cdir, session_id, suspected_key):
+            return format_suspected_lag_notice(prov, matched_host)
     return ""
 
 
@@ -327,7 +355,7 @@ def _extract_codex_failure(payload: dict[str, Any]) -> tuple[bool, str, bool]:
 
     if isinstance(resp, dict):
         for key in ("exitCode", "exit_code", "returncode"):
-            if key in resp and isinstance(resp[key], int):
+            if key in resp and type(resp[key]) is int:
                 if resp[key] == 0:
                     return (False, "", False)
                 text_parts = [
@@ -361,6 +389,52 @@ def _codex_mcp_error(response: object) -> str:
     return "\n".join(lines)
 
 
+def _match_mcp_tool(tool_name: str, provider_list: Iterable[Provider]) -> tuple[CommandMatch, ...]:
+    if tool_name.startswith("mcp__"):
+        server, separator, tool = tool_name[len("mcp__") :].partition("__")
+        if not server or not separator or not tool:
+            return ()
+        normalized = server.casefold().replace("-", "_")
+        return tuple(
+            CommandMatch(provider, provider.default_components, require_error_evidence=True)
+            for provider in provider_list
+            if any(name.casefold().replace("-", "_") == normalized for name in provider.mcp_servers)
+        )
+    if tool_name.startswith("mcp_"):
+        remainder = tool_name[len("mcp_") :].casefold().replace("-", "_")
+        if not remainder:
+            return ()
+        best_len = 0
+        best_providers: list[Provider] = []
+        for provider in provider_list:
+            matched_len = max(
+                (
+                    len(norm)
+                    for name in provider.mcp_servers
+                    if (norm := name.casefold().replace("-", "_"))
+                    and remainder.startswith(norm + "_")
+                    and len(remainder) > len(norm) + 1
+                ),
+                default=0,
+            )
+            if matched_len > best_len:
+                best_len = matched_len
+                best_providers = [provider]
+            elif matched_len and matched_len == best_len:
+                best_providers.append(provider)
+        return tuple(
+            CommandMatch(
+                provider,
+                provider.default_components,
+                require_error_evidence=True,
+                require_error_host=bool(provider.hosts),
+                reject_foreign_error_host=True,
+            )
+            for provider in best_providers
+        )
+    return ()
+
+
 def _evaluate_mcp_failure(
     tool_name: str,
     error_text: str,
@@ -371,22 +445,12 @@ def _evaluate_mcp_failure(
     timeout: float | None,
     fetcher: Fetcher | None,
 ) -> str:
-    server, separator, tool = tool_name[len("mcp__") :].partition("__")
-    if (
-        not server
-        or not separator
-        or not tool
-        or not error_text
-        or _MCP_VALIDATION_RE.search(error_text)
-    ):
+    if not error_text or _MCP_VALIDATION_RE.search(error_text):
         return ""
-    normalized = server.casefold().replace("-", "_")
     provider_list = providers if providers is not None else load_providers()
-    matches = tuple(
-        CommandMatch(provider, provider.default_components, require_error_evidence=True)
-        for provider in provider_list
-        if any(name.casefold().replace("-", "_") == normalized for name in provider.mcp_servers)
-    )
+    matches = _match_mcp_tool(tool_name, provider_list)
+    if not matches:
+        return ""
     return _evaluate_analysis_failure(
         CommandAnalysis(matches),
         error_text,
@@ -473,9 +537,12 @@ def _handle_codex(
     raw_session = payload.get("session_id")
     session_id = raw_session if isinstance(raw_session, str) else None
     if tool_name.startswith("mcp__"):
+        resp = payload.get("tool_response")
+        if resp is None:
+            resp = payload.get("toolResponse")
         notice = _evaluate_mcp_failure(
             tool_name,
-            _codex_mcp_error(payload.get("tool_response")),
+            _codex_mcp_error(resp),
             session_id=session_id,
             providers=providers,
             cache_dir=cache_dir,
@@ -515,18 +582,107 @@ def _pending_dir_for_conversation(cache_dir: Path, conversation_id: str) -> Path
 
 
 def _sweep_expired_pending(cache_dir: Path, now: float) -> None:
-    """Opportunistically delete expired pending handoff files from abandoned conversations."""
-    pending_root = cache_dir / "pending"
-    if not pending_root.is_dir() or pending_root.is_symlink():
+    """Opportunistically delete expired guard pending files in an owned cache directory."""
+    try:
+        if not _is_owned_cache(cache_dir):
+            return
+    except OSError:
         return
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    directory = getattr(os, "O_DIRECTORY", 0)
+    if os.scandir in os.supports_fd and nofollow and directory:
+        flags = os.O_RDONLY | directory | nofollow
+        remaining = 64
+        try:
+            root_fd = os.open(cache_dir, flags)
+            try:
+                pending_fd = os.open("pending", flags, dir_fd=root_fd)
+                try:
+                    with os.scandir(pending_fd) as convs:
+                        for conv in convs:
+                            if remaining <= 0:
+                                return
+                            remaining -= 1
+                            if not _SCOPE_NAME.fullmatch(conv.name) or not conv.is_dir(
+                                follow_symlinks=False
+                            ):
+                                continue
+                            try:
+                                conv_fd = os.open(conv.name, flags, dir_fd=pending_fd)
+                                has_entries = False
+                                try:
+                                    with os.scandir(conv_fd) as items:
+                                        for item in items:
+                                            if remaining <= 0:
+                                                has_entries = True
+                                                break
+                                            remaining -= 1
+                                            info = item.stat(follow_symlinks=False)
+                                            if (
+                                                _PENDING_NAME.fullmatch(item.name)
+                                                and item.name.endswith(".json")
+                                                and stat.S_ISREG(info.st_mode)
+                                                and now - info.st_mtime
+                                                > DEFAULT_PENDING_TTL_SECONDS
+                                            ):
+                                                os.unlink(item.name, dir_fd=conv_fd)
+                                            else:
+                                                has_entries = True
+                                finally:
+                                    os.close(conv_fd)
+                                if not has_entries:
+                                    os.rmdir(conv.name, dir_fd=pending_fd)
+                            except OSError:
+                                pass
+                finally:
+                    os.close(pending_fd)
+            finally:
+                os.close(root_fd)
+        except OSError:
+            pass
+        return
+
+    pending_root = cache_dir / "pending"
+    try:
+        if not stat.S_ISDIR(pending_root.lstat().st_mode):
+            return
+    except OSError:
+        return
+    remaining = 64
     try:
         for conv_dir in pending_root.iterdir():
-            if not conv_dir.is_dir() or conv_dir.is_symlink():
+            if remaining <= 0:
+                return
+            remaining -= 1
+            if not _SCOPE_NAME.fullmatch(conv_dir.name):
                 continue
-            for item in conv_dir.glob("*.json"):
+            try:
+                if not stat.S_ISDIR(conv_dir.lstat().st_mode):
+                    continue
+            except OSError:
+                continue
+            has_entries = False
+            for entry in conv_dir.iterdir():
+                if remaining <= 0:
+                    has_entries = True
+                    break
+                remaining -= 1
                 try:
-                    if now - item.stat().st_mtime > DEFAULT_PENDING_TTL_SECONDS:
-                        item.unlink(missing_ok=True)
+                    entry_info = entry.lstat()
+                    if (
+                        _PENDING_NAME.fullmatch(entry.name)
+                        and entry.name.endswith(".json")
+                        and stat.S_ISREG(entry_info.st_mode)
+                        and now - entry_info.st_mtime > DEFAULT_PENDING_TTL_SECONDS
+                    ):
+                        entry.unlink(missing_ok=True)
+                    else:
+                        has_entries = True
+                except OSError:
+                    has_entries = True
+            if not has_entries:
+                try:
+                    conv_dir.rmdir()
                 except OSError:
                     pass
     except OSError:
@@ -536,21 +692,31 @@ def _sweep_expired_pending(cache_dir: Path, now: float) -> None:
 def _read_antigravity_step_from_transcript(
     transcript_path: str, step_idx: int | None
 ) -> tuple[bool, str]:
-    """Read up to 2 MB from the end of Antigravity transcript.jsonl to inspect step_idx."""
+    """Read at most 2 MiB from the end of Antigravity transcript.jsonl to inspect step_idx."""
     if not transcript_path or step_idx is None:
         return (False, "")
     path = Path(transcript_path)
-    if not path.is_file() or path.is_symlink():
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+    except OSError:
         return (False, "")
     try:
-        size = path.stat().st_size
-        with path.open("rb") as handle:
-            if size > _TRANSCRIPT_MAX_TAIL_BYTES:
-                handle.seek(size - _TRANSCRIPT_MAX_TAIL_BYTES)
-                handle.readline()
-            chunk = handle.read().decode("utf-8", errors="ignore")
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return (False, "")
+            trimmed = info.st_size > _TRANSCRIPT_MAX_TAIL_BYTES
+            if trimmed:
+                handle.seek(info.st_size - _TRANSCRIPT_MAX_TAIL_BYTES)
+            raw = handle.read(_TRANSCRIPT_MAX_TAIL_BYTES)
     except Exception:
         return (False, "")
+
+    if trimmed:
+        _, sep, tail = raw.partition(b"\n")
+        raw = tail if sep else b""
+    chunk = raw.decode("utf-8", errors="ignore")
 
     for line in reversed(chunk.splitlines()):
         line = line.strip()
@@ -571,7 +737,10 @@ def _read_antigravity_step_from_transcript(
         if match:
             exit_code = int(match.group(1))
             return (exit_code != 0, content)
+        debug_hook("antigravity transcript step had no exit code line")
         return (False, content)
+    if chunk.strip():
+        debug_hook("antigravity transcript step_index not found")
     return (False, "")
 
 
@@ -582,18 +751,32 @@ def _handle_antigravity_post_tool_use(
     cache_dir: Path,
 ) -> dict[str, Any]:
     tool_call = payload.get("toolCall")
-    if not isinstance(tool_call, dict) or tool_call.get("name") != "run_command":
+    if not isinstance(tool_call, dict):
         return {}
-    args = tool_call.get("args")
-    if not isinstance(args, dict):
-        return {}
-    command = args.get("CommandLine")
-    if not isinstance(command, str) or not command.strip():
+    tool_name = tool_call.get("name")
+    raw_error = payload.get("error")
+    error = raw_error if isinstance(raw_error, str) else ""
+    provider_list = tuple(providers) if providers is not None else load_providers()
+
+    if tool_name == "run_command":
+        args = tool_call.get("args")
+        if not isinstance(args, dict):
+            return {}
+        command = args.get("CommandLine")
+        if not isinstance(command, str) or not command.strip():
+            return {}
+        cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
+        analysis = analyze_command(command, providers=provider_list, cwd=cwd)
+    elif isinstance(tool_name, str) and tool_name.startswith("mcp_"):
+        if not error.strip() or _MCP_VALIDATION_RE.search(error):
+            return {}
+        matches = _match_mcp_tool(tool_name, provider_list)
+        if not matches:
+            return {}
+        analysis = CommandAnalysis(matches)
+    else:
         return {}
 
-    cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
-    provider_list = tuple(providers) if providers is not None else load_providers()
-    analysis = analyze_command(command, providers=provider_list, cwd=cwd)
     if not analysis.matches and not analysis.host_fallback:
         return {}
 
@@ -602,8 +785,6 @@ def _handle_antigravity_post_tool_use(
         return {}
 
     step_idx = payload.get("stepIdx")
-    raw_error = payload.get("error")
-    error = raw_error if isinstance(raw_error, str) else ""
     raw_transcript = payload.get("transcriptPath")
     transcript_path = raw_transcript if isinstance(raw_transcript, str) else ""
 
@@ -632,12 +813,13 @@ def _handle_antigravity_post_tool_use(
                 "foreign_host_only": ev.foreign_host_only,
             }
 
-    step_part = str(step_idx) if isinstance(step_idx, int) else "step"
+    valid_step_idx = step_idx if type(step_idx) is int and step_idx >= 0 else None
+    step_part = str(valid_step_idx) if valid_step_idx is not None else "step"
     entry_file = pending_dir / f"{step_part}-{os.getpid()}-{int(now * 1000)}.json"
     _write_json_atomic(
         entry_file,
         {
-            "step_idx": step_idx if isinstance(step_idx, int) else None,
+            "step_idx": valid_step_idx,
             "matches": [
                 {
                     "provider_id": m.provider.id,

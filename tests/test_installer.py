@@ -247,6 +247,22 @@ class TestInstaller(unittest.TestCase):
                         self.assertIn("uv tool install", err.getvalue())
                         self.assertFalse((root / "codex").exists())
 
+        with TemporaryDirectory() as tmp:
+            real_exe = Path(tmp) / "agent-outage-guard.exe"
+            real_exe.write_text("", encoding="utf-8")
+            with patch("agent_outage_guard.installer._is_windows", return_value=True):
+                from agent_outage_guard.installer import _command_handler, hook_executable_exists
+
+                handler = _command_handler(f'"{real_exe.as_posix()}" hook --client codex', "codex")
+                encoded = str(handler["commandWindows"])
+            with patch(
+                "shutil.which",
+                side_effect=lambda name: "powershell.exe" if "powershell" in name.lower() else None,
+            ):
+                self.assertTrue(hook_executable_exists(encoded))
+                real_exe.unlink()
+                self.assertFalse(hook_executable_exists(encoded))
+
     def test_claude_install_and_uninstall_preserve_siblings_and_private_backups(self) -> None:
         import stat
 

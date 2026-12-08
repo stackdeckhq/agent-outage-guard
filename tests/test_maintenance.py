@@ -9,11 +9,37 @@ from unittest.mock import patch
 
 from agent_outage_guard.cli import main
 from agent_outage_guard.hooks import evaluate_command_failure
-from agent_outage_guard.providers import DEFAULT_PROVIDERS
+from agent_outage_guard.providers import DEFAULT_PROVIDERS, Provider
 from agent_outage_guard.status import check_provider_result
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-PROVIDERS = {provider.id: provider for provider in DEFAULT_PROVIDERS}
+PROVIDERS = {
+    **{provider.id: provider for provider in DEFAULT_PROVIDERS},
+    "instatus": Provider(
+        id="instatus",
+        name="Instatus",
+        status_url="https://instat.us",
+        summary_url="https://instat.us/summary.json",
+        commands=("curl",),
+        format="instatus",
+    ),
+    "statusio": Provider(
+        id="statusio",
+        name="Status.io",
+        status_url="https://status.status.io/pages/51f6f2088643809b7200000d",
+        summary_url="https://api.status.io/1.0/status/51f6f2088643809b7200000d",
+        commands=("curl",),
+        format="status_io",
+    ),
+    "betterstack": Provider(
+        id="betterstack",
+        name="Better Stack",
+        status_url="https://status.betterstack.com",
+        summary_url="https://status.betterstack.com/index.json",
+        commands=("curl",),
+        format="better_stack",
+    ),
+}
 
 
 class MaintenanceTests(unittest.TestCase):

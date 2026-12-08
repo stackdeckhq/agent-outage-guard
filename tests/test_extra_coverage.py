@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from agent_outage_guard.hooks import evaluate_command_failure, handle_hook_payload
-from agent_outage_guard.providers import DEFAULT_PROVIDERS, match_command
+from agent_outage_guard.providers import DEFAULT_PROVIDERS, Provider, match_command
 from agent_outage_guard.status import (
     check_provider_result,
     evaluate_summary,
@@ -17,23 +17,48 @@ from agent_outage_guard.status import (
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PROVIDERS = {provider.id: provider for provider in DEFAULT_PROVIDERS}
+CUSTOM_ADAPTER_PROVIDERS = {
+    "instatus": Provider(
+        id="instatus",
+        name="Instatus",
+        status_url="https://instat.us",
+        summary_url="https://instat.us/summary.json",
+        commands=("curl",),
+        format="instatus",
+    ),
+    "statusio": Provider(
+        id="statusio",
+        name="Status.io",
+        status_url="https://status.status.io/pages/51f6f2088643809b7200000d",
+        summary_url="https://api.status.io/1.0/status/51f6f2088643809b7200000d",
+        commands=("curl",),
+        format="status_io",
+    ),
+    "betterstack": Provider(
+        id="betterstack",
+        name="Better Stack",
+        status_url="https://status.betterstack.com",
+        summary_url="https://status.betterstack.com/index.json",
+        commands=("curl",),
+        format="better_stack",
+    ),
+}
 
 
 class ExpandedCoverageTests(unittest.TestCase):
     def test_live_format_fixtures_validate_and_parse_offline(self) -> None:
+        all_providers = {**PROVIDERS, **CUSTOM_ADAPTER_PROVIDERS}
         for provider_id, filename, expected in (
             ("instatus", "instatus_healthy.json", False),
             ("statusio", "status_io_healthy.json", False),
             ("betterstack", "better_stack_healthy.json", False),
             ("gcp", "gcp_health_resolved.json", False),
             ("aws", "aws_health_outage.json", True),
-            ("azure", "azure_health_healthy.xml", False),
         ):
             with self.subTest(provider=provider_id):
-                self.assertIn(provider_id, PROVIDERS)
-                provider = PROVIDERS[provider_id]
-                data = (FIXTURES / filename).read_text(encoding="utf-8")
-                payload = data if filename.endswith(".xml") else json.loads(data)
+                self.assertIn(provider_id, all_providers)
+                provider = all_providers[provider_id]
+                payload = json.loads((FIXTURES / filename).read_text(encoding="utf-8"))
                 self.assertTrue(is_valid_summary_payload(provider, payload))
                 self.assertFalse(is_valid_summary_payload(provider, {"arbitrary": ["invalid"]}))
                 checked = verify_provider_live(
@@ -67,19 +92,23 @@ class ExpandedCoverageTests(unittest.TestCase):
             "page": {"status": "HASISSUES"},
             "activeIncidents": [{"name": "untrusted text"}],
         }
-        in_report = evaluate_summary(PROVIDERS["instatus"], in_payload)
+        in_report = evaluate_summary(CUSTOM_ADAPTER_PROVIDERS["instatus"], in_payload)
         self.assertIsNotNone(in_report)
         assert in_report is not None
         self.assertNotIn("untrusted text", format_outage_notice([in_report]))
         self.assertIsNone(
-            evaluate_summary(PROVIDERS["instatus"], {"page": {"status": "UNDERMAINTENANCE"}})
+            evaluate_summary(
+                CUSTOM_ADAPTER_PROVIDERS["instatus"], {"page": {"status": "UNDERMAINTENANCE"}}
+            )
         )
 
         io_payload = json.loads((FIXTURES / "status_io_healthy.json").read_text(encoding="utf-8"))
         io_payload["result"]["status"][0].update(
             status_code=400, status="Partial Service Disruption"
         )
-        report = evaluate_summary(PROVIDERS["statusio"], io_payload, ignore_hints=True)
+        report = evaluate_summary(
+            CUSTOM_ADAPTER_PROVIDERS["statusio"], io_payload, ignore_hints=True
+        )
         self.assertIsNotNone(report)
         assert report is not None
         self.assertEqual(report.degraded_components, ("Public Status Pages",))
@@ -89,29 +118,12 @@ class ExpandedCoverageTests(unittest.TestCase):
         )
         better_payload["included"][0]["attributes"]["status"] = "degraded"
         self.assertIsNotNone(
-            evaluate_summary(PROVIDERS["betterstack"], better_payload, ("Uptime",))
+            evaluate_summary(CUSTOM_ADAPTER_PROVIDERS["betterstack"], better_payload, ("Uptime",))
         )
-        self.assertIsNone(
-            evaluate_summary(PROVIDERS["betterstack"], better_payload, ("Telemetry",))
-        )
-
-    def test_azure_rss_only_reports_a_current_unresolved_notice(self) -> None:
-        azure = PROVIDERS["azure"]
-        base = (FIXTURES / "azure_health_healthy.xml").read_text(encoding="utf-8")
-        item = (
-            "<item><title>Azure service disruption</title>"
-            "<description>We are investigating elevated errors.</description>"
-            "<pubDate>Mon, 07 Dec 2026 21:30:00 Z</pubDate></item>"
-        )
-        active = base.replace("</channel>", item + "</channel>")
-        self.assertIsNotNone(evaluate_summary(azure, active))
         self.assertIsNone(
             evaluate_summary(
-                azure, active.replace("investigating", "investigating a resolved incident with")
+                CUSTOM_ADAPTER_PROVIDERS["betterstack"], better_payload, ("Telemetry",)
             )
-        )
-        self.assertFalse(
-            is_valid_summary_payload(azure, base.replace("<rss", "<!DOCTYPE rss><rss"))
         )
 
     def test_json_array_feed_survives_cache_round_trip(self) -> None:
@@ -142,7 +154,6 @@ class ExpandedCoverageTests(unittest.TestCase):
         for command, provider, component in (
             ("aws s3 ls", "aws", "Amazon Simple Storage Service"),
             ("gcloud run deploy", "gcp", "Cloud Run"),
-            ("az resource list", "azure", None),
             ("terraform init -backend-config=address=https://s3.amazonaws.com/state", "aws", None),
             ("kubectl --server https://example.region.eks.amazonaws.com get pods", "aws", None),
             ("brew install https://ghcr.io/homebrew/core/foo", "github", "Packages"),

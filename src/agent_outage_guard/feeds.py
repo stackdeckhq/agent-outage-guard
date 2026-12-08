@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import hashlib
-import re
-from datetime import timedelta
-from email.utils import parsedate_to_datetime
-from xml.etree import ElementTree
 
+_INCIDENT_IO_IMPACTS = {
+    "operational": "none",
+    "none": "none",
+    "degraded_performance": "minor",
+    "degraded": "minor",
+    "minor": "minor",
+    "partial_outage": "major",
+    "major": "major",
+    "full_outage": "critical",
+    "major_outage": "critical",
+    "critical": "critical",
+}
 _STATUS_IO_IMPACTS = {300: "minor", 400: "major", 500: "critical"}
 _BETTER_STACK_IMPACTS = {"degraded": "minor", "downtime": "major", "down": "major"}
 _GCP_IMPACTS = {"SERVICE_DISRUPTION": "minor", "SERVICE_OUTAGE": "major"}
@@ -18,12 +26,7 @@ _COMPONENT_STATES = {
     "critical": "major_outage",
 }
 _MAINTENANCE_STATES = {"maintenance", "under_maintenance"}
-_AZURE_ACTIVE = re.compile(
-    r"\b(?:investigating|identified|service disruption|degraded)\b", re.IGNORECASE
-)
-_AZURE_CLOSED = re.compile(
-    r"\b(?:resolved|mitigated|post.?incident review|retrospective)\b", re.IGNORECASE
-)
+_CLOSED_INCIDENT_STATUSES = {"resolved", "postmortem", "completed"}
 
 
 def _object(value: object) -> dict[str, object]:
@@ -75,6 +78,74 @@ def _page_summary(components: list[dict[str, object]], impact: str) -> dict[str,
     ):
         broad_incidents.append(_incident("page", impact, []))
     return _summary(components, broad_incidents)
+
+
+def _incident_io(payload: object) -> dict[str, object] | None:
+    root = _object(payload)
+    ongoing = root.get("ongoing_incidents")
+    if not isinstance(ongoing, list):
+        return None
+    incidents: list[dict[str, object]] = []
+    components: list[dict[str, object]] = []
+    for raw in ongoing:
+        row = _object(raw)
+        if not row:
+            continue
+        status = _text(row.get("status")).lower() or "investigating"
+        if status in _CLOSED_INCIDENT_STATUSES:
+            continue
+        raw_impact = _text(row.get("current_worst_impact")).lower()
+        impact = _INCIDENT_IO_IMPACTS.get(raw_impact, "minor") if raw_impact else "minor"
+        if impact == "none":
+            continue
+        name = _text(row.get("name")) or "Active incident"
+        inc_id = _text(row.get("id")) or name
+        updated_at = _text(row.get("updated_at"))
+        raw_comps = row.get("affected_components")
+        had_listed = isinstance(raw_comps, list) and len(raw_comps) > 0
+        affected: list[dict[str, object]] = []
+        for raw_comp in _items(raw_comps):
+            comp = _object(raw_comp)
+            cname = _text(comp.get("name"))
+            if not cname:
+                continue
+            comp_raw_state = _text(comp.get("current_status")).lower()
+            comp_impact = (
+                _INCIDENT_IO_IMPACTS.get(comp_raw_state, impact) if comp_raw_state else impact
+            )
+            if comp_impact == "none":
+                comp_impact = impact
+            affected.append(_component(cname, comp_impact))
+        components.extend(affected)
+        # Preserve non-empty listed scope even when component entries lack names so
+        # evaluate_summary does not misclassify the incident as provider-wide.
+        incident_components: list[dict[str, object]] = (
+            affected if affected else ([{"name": ""}] if had_listed else [])
+        )
+        incidents.append(
+            {
+                "id": inc_id,
+                "name": name,
+                "status": status,
+                "impact": impact,
+                "components": incident_components,
+                "updated_at": updated_at,
+            }
+        )
+    summary = _summary(components, incidents)
+    raw_maint = root.get("in_progress_maintenances")
+    if isinstance(raw_maint, list):
+        summary["scheduled_maintenances"] = [
+            {
+                "id": window.get("id"),
+                "status": "in_progress",
+                "scheduled_until": window.get("ends_at"),
+                "components": window.get("affected_components"),
+            }
+            for raw in raw_maint
+            if (window := _object(raw))
+        ]
+    return summary
 
 
 def _instatus(payload: object) -> dict[str, object] | None:
@@ -181,7 +252,16 @@ def _aws_state(value: object) -> str:
 
 
 def _region_applies(regions: set[str], region: str | None) -> bool:
-    return not regions or bool(regions & {"global", "aws-global"}) or region in regions
+    if not regions or bool(regions & {"global", "aws-global"}):
+        return True
+    if not region:
+        return False
+    if region in regions:
+        return True
+    # Map GCP zone names (for example us-central1-a) to their parent region (us-central1).
+    if len(region) > 2 and region[-2] == "-" and region[-1].isalpha() and region[-3].isdigit():
+        return region[:-2] in regions
+    return False
 
 
 def _aws_regions(row: dict[str, object]) -> set[str]:
@@ -254,46 +334,13 @@ def _aws(payload: object) -> dict[str, object] | None:
     return _summary(components, incidents)
 
 
-def _azure(payload: object) -> dict[str, object] | None:
-    if not isinstance(payload, str) or re.search(
-        r"<!\s*(?:DOCTYPE|ENTITY)\b", payload, re.IGNORECASE
-    ):
-        return None
-    try:
-        root = ElementTree.fromstring(payload)
-        channel = root.find("channel")
-        if root.tag != "rss" or channel is None or channel.findtext("title") != "Azure Status":
-            return None
-        built = parsedate_to_datetime(channel.findtext("lastBuildDate", ""))
-    except (ValueError, ElementTree.ParseError):
-        return None
-    if built.tzinfo is None:
-        return None
-
-    incidents = []
-    for item in channel.findall("item"):
-        try:
-            published = parsedate_to_datetime(item.findtext("pubDate", ""))
-            age = built - published
-        except (TypeError, ValueError):
-            continue
-        if not timedelta(0) <= age <= timedelta(days=1):
-            continue
-        description = " ".join((item.findtext("title", ""), item.findtext("description", "")))
-        if not _AZURE_ACTIVE.search(description) or _AZURE_CLOSED.search(description):
-            continue
-        key = hashlib.sha256(published.isoformat().encode("ascii")).hexdigest()[:24]
-        incidents.append(_incident(key, "minor", [], published.isoformat()))
-    return _summary([], incidents)
-
-
 ADAPTERS = {
+    "incident_io": _incident_io,
     "instatus": _instatus,
     "status_io": _status_io,
     "better_stack": _better_stack,
     "gcp_health": _gcp,
     "aws_health": _aws,
-    "azure_rss": _azure,
 }
 
 FEEDS_WITH_COMPONENT_INVENTORY = {"status_io", "better_stack"}

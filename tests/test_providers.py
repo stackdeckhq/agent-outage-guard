@@ -200,7 +200,10 @@ class TestProviderMatching(unittest.TestCase):
                 encoding="utf-8",
             )
             # origin is GitLab even though upstream is GitHub.
-            self.assertEqual(match_command("git push origin main", cwd=tmp), [])
+            self.assertEqual(
+                [m.provider.id for m in match_command("git push origin main", cwd=tmp)],
+                ["gitlab"],
+            )
             # explicit upstream push targets GitHub.
             self.assertEqual(
                 [m.provider.id for m in match_command("git push upstream main", cwd=tmp)],
@@ -208,12 +211,25 @@ class TestProviderMatching(unittest.TestCase):
             )
             # git -C honors the target repo's config, not the parent cwd.
             self.assertEqual(
-                match_command(f'git -C "{Path(tmp).as_posix()}" push origin main', cwd="/tmp"), []
+                [
+                    m.provider.id
+                    for m in match_command(
+                        f'git -C "{Path(tmp).as_posix()}" push origin main', cwd="/tmp"
+                    )
+                ],
+                ["gitlab"],
             )
 
-        # GitHub Enterprise Server domains must not match github.com.
+        # GitHub Enterprise Server domains must not match github.com; GitLab & Bitbucket route cleanly.
         self.assertEqual(match_command("git clone https://github.acme-corp.com/org/repo.git"), [])
-        self.assertEqual(match_command("git clone https://gitlab.com/acme/app.git"), [])
+        self.assertEqual(
+            [m.provider.id for m in match_command("git clone https://gitlab.com/acme/app.git")],
+            ["gitlab"],
+        )
+        self.assertEqual(
+            [m.provider.id for m in match_command("git clone https://bitbucket.org/acme/app.git")],
+            ["bitbucket"],
+        )
 
     def test_redirections_multiline_vercel_default_and_ci_status_evidence(self) -> None:
         redir = analyze_command("git push origin main 2>&1")
@@ -265,8 +281,11 @@ class TestProviderMatching(unittest.TestCase):
         self.assertEqual([m.provider.id for m in gh_r_watch], ["github"])
         self.assertTrue(gh_r_watch[0].require_error_evidence)
 
-        # Non-Docker-Hub registries skip Docker Hub.
-        self.assertEqual(match_command("docker pull ghcr.io/org/app:latest"), [])
+        # Non-Docker-Hub registries skip Docker Hub and route known provider registries.
+        ghcr = match_command("docker pull ghcr.io/org/app:latest")
+        self.assertEqual([m.provider.id for m in ghcr], ["github"])
+        self.assertEqual(ghcr[0].component_hints, ("Packages",))
+        self.assertEqual(match_command("docker pull registry.internal.example/org/app:latest"), [])
         self.assertEqual(
             [m.provider.id for m in match_command("docker pull alpine:3.20")], ["docker"]
         )
@@ -284,8 +303,13 @@ class TestProviderMatching(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(
-                match_command(f'cd "{Path(tmp).as_posix()}" && git push origin main', cwd="/tmp"),
-                [],
+                [
+                    m.provider.id
+                    for m in match_command(
+                        f'cd "{Path(tmp).as_posix()}" && git push origin main', cwd="/tmp"
+                    )
+                ],
+                ["gitlab"],
             )
 
     def test_wrappers_subshells_and_value_flags(self) -> None:
@@ -343,10 +367,11 @@ class TestProviderMatching(unittest.TestCase):
             self.assertIn(provider.format, SUPPORTED_FORMATS)
             self.assertTrue(is_valid_https_url(provider.status_url), provider.status_url)
             self.assertTrue(is_valid_https_url(provider.summary_url), provider.summary_url)
-            self.assertEqual(
-                provider.summary_url,
-                derive_summary_url(provider.status_url, provider.format),
-            )
+            if provider.format != "status_io" or "/pages/" in provider.status_url:
+                self.assertEqual(
+                    provider.summary_url,
+                    derive_summary_url(provider.status_url, provider.format),
+                )
             self.assertTrue(provider.commands)
             for pattern in provider.ignore_component_patterns:
                 re.compile(pattern)
@@ -428,6 +453,108 @@ class TestProviderMatching(unittest.TestCase):
             self.assertIn("stripe", ids)
             matches = match_command("stripe listen", providers=providers)
             self.assertEqual([m.provider.id for m in matches], ["stripe"])
+
+    def test_pypi_private_index_docker_registry_routing_monorepo_and_user_overrides(self) -> None:
+        # PyPI private index suppresses public pypi.org checks without breaking twine -i (identity).
+        self.assertEqual(
+            match_command("pip install -i https://artifactory.corp.example/simple pkg"), []
+        )
+        self.assertEqual(match_command("UV_INDEX_URL=https://pkgs.corp.example/simple uv sync"), [])
+        self.assertEqual(
+            [m.provider.id for m in match_command("twine upload -i ABCD1234 dist/*")], ["pypi"]
+        )
+        self.assertEqual([m.provider.id for m in match_command("uv tool install ruff")], ["pypi"])
+        uvx = match_command("uvx ruff check")
+        self.assertEqual([m.provider.id for m in uvx], ["pypi"])
+        self.assertTrue(uvx[0].require_error_evidence)
+
+        # Docker custom registries route to GCP, GitHub, and GitLab, respecting flags and buildx paths.
+        gcp_docker = match_command("docker push us-docker.pkg.dev/proj/repo/app:latest")
+        self.assertEqual([m.provider.id for m in gcp_docker], ["gcp"])
+        self.assertEqual(gcp_docker[0].component_hints, ("Artifact Registry",))
+        self.assertTrue(gcp_docker[0].require_error_evidence)
+        ghcr_plat = match_command("docker pull --platform linux/amd64 ghcr.io/org/app:latest")
+        self.assertEqual([m.provider.id for m in ghcr_plat], ["github"])
+        self.assertEqual(
+            [m.provider.id for m in match_command("docker push docker.io:443/library/alpine")],
+            ["docker"],
+        )
+        self.assertEqual(
+            [
+                m.provider.id
+                for m in match_command("docker buildx build -f deploy.v2/Dockerfile -t myorg/app .")
+            ],
+            ["docker"],
+        )
+        gl_docker = match_command("docker push registry.gitlab.com/acme/app:latest")
+        self.assertEqual([m.provider.id for m in gl_docker], ["gitlab"])
+        self.assertEqual(gl_docker[0].component_hints, ("Container Registry",))
+
+        # Git push respects pushurl over fetch url.
+        with TemporaryDirectory() as tmp:
+            git_dir = Path(tmp) / ".git"
+            git_dir.mkdir()
+            (git_dir / "config").write_text(
+                '[remote "origin"]\n'
+                "\turl = git@github.com:acme/app.git\n"
+                "\tpushurl = git@gitlab.com:acme/app.git\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                [m.provider.id for m in match_command("git push origin main", cwd=tmp)],
+                ["gitlab"],
+            )
+            self.assertEqual(
+                [m.provider.id for m in match_command("git fetch origin", cwd=tmp)],
+                ["github"],
+            )
+
+        # RubyGems covers `gem install` and `glab` respects GITLAB_HOST.
+        self.assertEqual([m.provider.id for m in match_command("gem install rails")], ["rubygems"])
+        self.assertEqual([m.provider.id for m in match_command("glab mr list")], ["gitlab"])
+        self.assertEqual(match_command("GITLAB_HOST=gitlab.corp.example glab mr list"), [])
+
+        # Monorepo parent package.json, yarn/bun shorthand, and make -C / GNUmakefile.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nested = root / "packages" / "web"
+            nested.mkdir(parents=True)
+            (root / "package.json").write_text(
+                json.dumps({"scripts": {"ship": "wrangler deploy"}}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                [m.provider.id for m in match_command("yarn ship", cwd=str(nested))],
+                ["cloudflare"],
+            )
+            self.assertEqual(
+                [m.provider.id for m in match_command("bun ship", cwd=str(nested))],
+                ["cloudflare"],
+            )
+            make_dir = root / "ops"
+            make_dir.mkdir()
+            (make_dir / "GNUmakefile").write_text("deploy:\n\tvercel deploy\n", encoding="utf-8")
+            self.assertEqual(
+                [m.provider.id for m in match_command("make -C ops deploy", cwd=str(root))],
+                ["vercel"],
+            )
+
+        # User config supports additive `extend` and `disabled`.
+        with TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "providers.json"
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "disabled": ["snyk"],
+                        "extend": {"github": {"mcp_servers": ["github-work"]}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = load_providers(config_path=cfg)
+            by_id = {p.id: p for p in loaded}
+            self.assertNotIn("snyk", by_id)
+            self.assertIn("github-work", by_id["github"].mcp_servers)
 
 
 if __name__ == "__main__":

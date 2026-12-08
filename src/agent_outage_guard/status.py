@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import re
-import ssl
 import stat
 import sys
 import tempfile
@@ -16,10 +15,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
-from http.client import HTTPMessage
 from pathlib import Path
-from typing import IO, Any, Callable, Literal
+from typing import IO, TYPE_CHECKING, Any, Callable, Literal
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    import ssl
+    from http.client import HTTPMessage
 
 from agent_outage_guard import __version__
 from agent_outage_guard.feeds import ADAPTERS, FEEDS_WITH_COMPONENT_INVENTORY, scope_cloud_feed
@@ -51,29 +53,6 @@ _COMPONENT_STATUS_TO_IMPACT = {
     "partial_outage": "major",
     "major_outage": "critical",
 }
-_INCIDENT_IO_IMPACT_MAP = {
-    "operational": "none",
-    "none": "none",
-    "degraded_performance": "minor",
-    "degraded": "minor",
-    "minor": "minor",
-    "partial_outage": "major",
-    "major": "major",
-    "full_outage": "critical",
-    "major_outage": "critical",
-    "critical": "critical",
-}
-_STRIPE_STATUS_IMPACT_MAP = {
-    "up": "none",
-    "operational": "none",
-    "degraded": "minor",
-    "issues": "minor",
-    "minor": "minor",
-    "down": "major",
-    "outage": "major",
-    "major": "major",
-    "critical": "critical",
-}
 
 _LOOPBACK_RE = re.compile(
     r"(?:\b127\.0\.0\.1\b|\blocalhost\b|\b0\.0\.0\.0\b|\[::1\]|(?<!\w)::1(?!\w))", re.IGNORECASE
@@ -82,13 +61,15 @@ _LOOPBACK_RE = re.compile(
 # Explicit upstream 5xx / remote transport failures (excludes local DNS/offline errors like ENOTFOUND/ECONNREFUSED).
 _UPSTREAM_ERROR_RE = re.compile(
     r"(?:"
-    r"\bHTTP(?:/[\d.]+)?\s+50[0234]\b|"
-    r"\bstatus(?:\s+code)?[:\s]+50[0234]\b|"
-    r"\b50[0234]\s+(?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)\b|"
-    r"\bE50[0234]\b|"
-    r"\b(?:ETIMEDOUT|ECONNRESET|EPIPE)\b|"
-    r"\b(?:Connection timed out|Connection reset by peer|TLS handshake timeout|"
-    r"Operation timed out|remote end hung up unexpectedly|early EOF|"
+    r"\bHTTP(?:/[\d.]+)?\s+(?:50[0234]|52[0-69])\b|"
+    r"\bstatus(?:\s+code)?[:\s]+(?:50[0234]|52[0-69])\b|"
+    r"\b(?:50[0234]|52[0-69])\s+(?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out|Origin\b|Web Server\b|SSL Handshake|Overloaded)\b|"
+    r"\bE(?:50[0234]|52[0-69])\b|"
+    r"\b(?:ETIMEDOUT|ECONNRESET|EPIPE|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|SOCKET))\b|"
+    r"(?<!\d)-32603\b|"
+    r"\b(?:Connection timed out|Read timed out|ReadTimeoutError|ConnectTimeoutError|"
+    r"Connection reset by peer|TLS handshake timeout|"
+    r"Operation timed out|remote end hung up unexpectedly|early EOF|unexpected EOF|"
     r"kex_exchange_identification|Connection closed by remote host|"
     r"The requested URL returned error:\s*5\d\d|"
     r"Service Unavailable|Bad Gateway|Gateway Timeout|Internal Server Error)\b"
@@ -99,11 +80,12 @@ _UPSTREAM_ERROR_RE = re.compile(
 # Error lines that look like real stderr/failure lines (used in Codex string mode to avoid matching PR titles).
 _STRICT_FAILURE_LINE_RE = re.compile(
     r"^(?:"
-    r"(?:fatal|error|err!|npm error|ERR_PNPM|curl:|ssh:|gh:|wrangler:|Error:|✘|✖|Command exited with code [1-9]|Exit code[:\s]+[1-9])|"
-    r"(?:HTTP(?:/[\d.]+)?\s+50[0234]\b)|"
+    r"(?:fatal|error|err!|npm error|ERR_PNPM|curl:|ssh:|gh:|wrangler:|remote:|Error:|✘|✖|"
+    r"WARNING:\s+Retrying\b|An error occurred\b|Command exited with code [1-9]|Exit code[:\s]+[1-9])|"
+    r"(?:HTTP(?:/[\d.]+)?\s+(?:50[0234]|52[0-69])\b)|"
     r"(?:Get|Post|Put|Delete|Patch|Head)\s+\"https?://|"
     r"(?:The requested URL returned error:\s*5\d\d)|"
-    r"(?:kex_exchange_identification:|ssh:\s*connect to host\b)"
+    r"(?:kex_exchange_identification:|ssh:\s*connect to host\b|client_loop:|Connection closed by\b)"
     r")",
     re.IGNORECASE,
 )
@@ -237,7 +219,7 @@ def classify_error_evidence(error_text: str, provider: Provider) -> ErrorEvidenc
     if not error_text or not error_text.strip():
         return ErrorEvidence(kind="unknown")
 
-    foreign_only = provider.id == "github" and only_foreign_error_hosts(error_text, provider.hosts)
+    foreign_only = bool(provider.hosts) and only_foreign_error_hosts(error_text, provider.hosts)
     lines = error_text.splitlines()
     upstream_line_indices: list[int] = []
     strict_upstream_indices: list[int] = []
@@ -380,6 +362,8 @@ def _custom_ca_setting() -> tuple[str, str] | None:
 
 @lru_cache(maxsize=4)
 def _load_ca_bundle(path: Path, fingerprint: tuple[int, int, int, int]) -> ssl.SSLContext:
+    import ssl
+
     # A changed file gets a new context, even if its path stays the same.
     return ssl.create_default_context(cafile=str(path))
 
@@ -413,6 +397,7 @@ def _fetch_feed_bytes(url: str, timeout: float, accept: str) -> bytes:
     if not is_valid_https_url(url):
         raise ValueError(f"Refusing non-HTTPS status URL: {redact_url_userinfo(url)}")
 
+    import ssl
     import urllib.request
 
     class _SafeHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -468,10 +453,6 @@ def fetch_json(
 
 
 def fetch_provider_feed(provider: Provider, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> object:
-    if provider.format == "azure_rss":
-        return _fetch_feed_bytes(provider.summary_url, timeout, "application/rss+xml").decode(
-            "utf-8-sig"
-        )
     return fetch_json(provider.summary_url, timeout)
 
 
@@ -557,138 +538,6 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _evaluate_incident_io(
-    provider: Provider,
-    summary: dict[str, Any],
-    hints: tuple[str, ...],
-    checked_at: str,
-) -> OutageReport | None:
-    raw_incidents = summary.get("ongoing_incidents", [])
-    if not isinstance(raw_incidents, list) or not raw_incidents:
-        return None
-
-    matched_incidents: list[IncidentSummary] = []
-    degraded_components: list[str] = []
-
-    for raw in raw_incidents:
-        if not isinstance(raw, dict):
-            continue
-        status = sanitize_text(raw.get("status", "investigating"), max_len=32).lower()
-        if status in _CLOSED_INCIDENT_STATUSES:
-            continue
-
-        raw_impact = sanitize_text(raw.get("current_worst_impact", ""), max_len=32).lower()
-        impact = _INCIDENT_IO_IMPACT_MAP.get(raw_impact, "minor") if raw_impact else "minor"
-        if impact not in _ACTIVE_IMPACTS:
-            continue
-
-        name = sanitize_text(raw.get("name", "Active incident"), max_len=140) or "Active incident"
-        inc_id = sanitize_text(raw.get("id", ""), max_len=64) or name
-        updated_at = sanitize_text(raw.get("updated_at", ""), max_len=40)
-
-        raw_comps = raw.get("affected_components", [])
-        had_listed_components = isinstance(raw_comps, list) and len(raw_comps) > 0
-        comp_names: list[str] = []
-        if isinstance(raw_comps, list):
-            for comp in raw_comps:
-                if not isinstance(comp, dict):
-                    continue
-                cname = sanitize_text(comp.get("name", ""), max_len=80)
-                if cname and not _is_ignored_component(provider, cname):
-                    comp_names.append(cname)
-
-        if comp_names:
-            relevant = any(_matches_exact_hints(c, hints) for c in comp_names)
-        elif had_listed_components:
-            relevant = False
-        else:
-            relevant = impact in _MAJOR_IMPACTS or _matches_incident_title_word(name, hints)
-
-        if relevant:
-            matched_incidents.append(
-                IncidentSummary(
-                    id=inc_id,
-                    name=name,
-                    status=status or "investigating",
-                    impact=impact,
-                    updated_at=updated_at,
-                    components=tuple(comp_names),
-                )
-            )
-            degraded_components.extend(comp_names)
-
-    if not matched_incidents:
-        return None
-
-    impact = "minor"
-    for inc in matched_incidents:
-        if _rank_impact(inc.impact) > _rank_impact(impact):
-            impact = inc.impact
-
-    return OutageReport(
-        provider=provider,
-        impact=impact,
-        incidents=tuple(matched_incidents),
-        degraded_components=tuple(dict.fromkeys(degraded_components)),
-        checked_at=checked_at,
-    )
-
-
-def _evaluate_stripe(
-    provider: Provider,
-    summary: dict[str, Any],
-    hints: tuple[str, ...],
-    checked_at: str,
-) -> OutageReport | None:
-    statuses = summary.get("statuses")
-    largestatus = sanitize_text(summary.get("largestatus", "up"), max_len=32).lower()
-    message = sanitize_text(summary.get("message", ""), max_len=140)
-    updated_at = sanitize_text(summary.get("time", ""), max_len=48)
-
-    degraded: list[str] = []
-    highest_impact = "none"
-
-    if isinstance(statuses, dict) and statuses:
-        for key, raw_val in statuses.items():
-            if not isinstance(key, str):
-                continue
-            cname = sanitize_text(key, max_len=64)
-            if not cname or _is_ignored_component(provider, cname):
-                continue
-            if not _matches_exact_hints(cname, hints):
-                continue
-            val = sanitize_text(raw_val, max_len=32).lower()
-            comp_impact = _STRIPE_STATUS_IMPACT_MAP.get(
-                val, "minor" if val and val != "up" else "none"
-            )
-            if comp_impact in _ACTIVE_IMPACTS:
-                degraded.append(cname)
-                if _rank_impact(comp_impact) > _rank_impact(highest_impact):
-                    highest_impact = comp_impact
-    elif largestatus and largestatus != "up":
-        highest_impact = _STRIPE_STATUS_IMPACT_MAP.get(largestatus, "minor")
-
-    if not degraded and highest_impact not in _ACTIVE_IMPACTS:
-        return None
-
-    title = message or f"{provider.name} service disruption"
-    incident = IncidentSummary(
-        id=f"stripe:{largestatus}:{','.join(sorted(degraded))}",
-        name=title,
-        status=largestatus or "degraded",
-        impact=highest_impact if highest_impact in _ACTIVE_IMPACTS else "minor",
-        updated_at=updated_at,
-        components=tuple(degraded),
-    )
-    return OutageReport(
-        provider=provider,
-        impact=incident.impact,
-        incidents=(incident,),
-        degraded_components=tuple(degraded),
-        checked_at=checked_at,
-    )
-
-
 def evaluate_summary(
     provider: Provider,
     summary: object,
@@ -709,11 +558,6 @@ def evaluate_summary(
         else (tuple(component_hints) if component_hints else provider.default_components)
     )
     ts = checked_at or _utc_now_iso()
-
-    if provider.format == "incident_io":
-        return _evaluate_incident_io(provider, summary, hints, ts)
-    if provider.format == "stripe":
-        return _evaluate_stripe(provider, summary, hints, ts)
 
     matched_incidents: list[IncidentSummary] = []
     raw_incidents = summary.get("incidents", [])
@@ -805,15 +649,6 @@ def _summary_has_any_active_incident(provider: Provider, summary: object) -> boo
         return evaluate_summary(provider, summary, ignore_hints=True) is not None
     if not isinstance(summary, dict):
         return False
-    if provider.format == "incident_io":
-        ongoing = summary.get("ongoing_incidents")
-        return isinstance(ongoing, list) and len(ongoing) > 0
-    if provider.format == "stripe":
-        largestatus = str(summary.get("largestatus", "up")).lower()
-        if largestatus != "up":
-            return True
-        statuses = summary.get("statuses")
-        return isinstance(statuses, dict) and any(str(v).lower() != "up" for v in statuses.values())
 
     status_block = summary.get("status")
     if isinstance(status_block, dict):
@@ -864,25 +699,21 @@ def evaluate_maintenance(
     components = _maintenance_components(
         provider, summary.get("components"), hints, active_only=True
     )
-    incident_io = provider.format == "incident_io"
-    key = "in_progress_maintenances" if incident_io else "scheduled_maintenances"
     windows = []
-    raw_windows = summary.get(key)
+    raw_windows = summary.get("scheduled_maintenances")
     for raw in raw_windows if isinstance(raw_windows, list) else []:
         if not isinstance(raw, dict):
             continue
-        if not incident_io and raw.get("status") not in ("in_progress", "verifying"):
+        if raw.get("status") not in ("in_progress", "verifying"):
             continue
-        raw_components = raw.get("affected_components" if incident_io else "components")
+        raw_components = raw.get("components")
         matched = _maintenance_components(provider, raw_components, hints)
         if not matched and (hints or raw_components):
             continue
         identifier = sanitize_text(raw.get("id"), max_len=64)
         if not identifier:
             continue
-        ends_at = sanitize_text(
-            raw.get("ends_at" if incident_io else "scheduled_until"), max_len=40
-        )
+        ends_at = sanitize_text(raw.get("scheduled_until"), max_len=40)
         windows.append(
             MaintenanceWindow(identifier, ends_at if _ISO_TIMESTAMP_RE.fullmatch(ends_at) else "")
         )
@@ -908,12 +739,6 @@ def is_valid_summary_payload(provider: Provider, summary: object) -> bool:
             and isinstance(summary.get("components"), list)
             and (incidents is None or isinstance(incidents, list))
         )
-    if provider.format == "incident_io":
-        return isinstance(summary.get("ongoing_incidents"), list)
-    if provider.format == "stripe":
-        return isinstance(summary.get("statuses"), dict) and isinstance(
-            summary.get("largestatus"), str
-        )
     return False
 
 
@@ -936,7 +761,7 @@ def check_provider_result(
         validate_ca_bundle()
     except CABundleError as exc:
         debug_hook(str(exc))
-        return ProviderCheckResult(provider=provider, state="unavailable")
+        return ProviderCheckResult(provider=provider, state="unavailable", allow_lag_advisory=False)
     h_ttl = healthy_ttl if healthy_ttl is not None else default_healthy_ttl()
     req_timeout = timeout if timeout is not None else default_timeout()
     cache_file = cdir / _cache_key(provider)
@@ -1204,16 +1029,42 @@ def format_maintenance_notice(
 
 
 def format_suspected_lag_notice(
-    provider: Provider, matched_host: str, *, checked_at: str | None = None
+    provider: Provider,
+    matched_host: str,
+    *,
+    checked_at: str | None = None,
 ) -> str:
     """Format a cautious advisory when explicit upstream 5xx/transport errors hit while feed verified healthy."""
     ts = checked_at or _utc_now_iso()
+    status_url = redact_url_userinfo(provider.status_url)
     return (
         f"[agent-outage-guard] Possible upstream transport or 5xx error from {matched_host} "
         f"({provider.name} status page verified green as of {ts}; status pages can lag 5 to 20 minutes).\n"
-        f"Status page: {redact_url_userinfo(provider.status_url)}\n"
+        f"Status page: {status_url}\n"
         "Scope: unconfirmed. Retry at most once after a short wait before editing code, "
         "and report the failure to the user if it persists."
+    )
+
+
+def format_correlated_outage_notice(
+    provider: Provider,
+    matched_host: str,
+    failure_count: int,
+    *,
+    window_minutes: int = 10,
+    checked_at: str | None = None,
+) -> str:
+    """Format an escalated advisory when repeated upstream failures cluster while feed verified healthy."""
+    ts = checked_at or _utc_now_iso()
+    status_url = redact_url_userinfo(provider.status_url)
+    return (
+        f"[agent-outage-guard] Repeated upstream errors from {matched_host} "
+        f"({failure_count} failures in the last {window_minutes} minutes; "
+        f"{provider.name} status page verified green as of {ts}, "
+        "status pages can lag 5 to 20 minutes).\n"
+        f"Status page: {status_url}\n"
+        "Scope: unconfirmed, possible unreported outage. Stop retrying the same failing request "
+        "and confirm whether the service or request is broken before editing code."
     )
 
 
@@ -1320,35 +1171,6 @@ def verify_provider_live(
             feed_format=provider.format,
             missing_components=tuple(missing),
             error=f"missing live components: {', '.join(missing)}" if missing else "",
-        )
-
-    if provider.format == "incident_io":
-        if not isinstance(payload.get("ongoing_incidents"), list):
-            return ProviderVerification(
-                provider_id=provider.id,
-                ok=False,
-                feed_format=provider.format,
-                error="missing incident_io ongoing_incidents list",
-            )
-        return ProviderVerification(provider_id=provider.id, ok=True, feed_format=provider.format)
-
-    if provider.format == "stripe":
-        statuses = payload.get("statuses")
-        if not isinstance(statuses, dict) or not isinstance(payload.get("largestatus"), str):
-            return ProviderVerification(
-                provider_id=provider.id,
-                ok=False,
-                feed_format=provider.format,
-                error="missing stripe statuses/largestatus fields",
-            )
-        live_keys = {str(k).strip().lower() for k in statuses.keys()}
-        missing = [c for c in configured if c.lower() not in live_keys]
-        return ProviderVerification(
-            provider_id=provider.id,
-            ok=len(missing) == 0,
-            feed_format=provider.format,
-            missing_components=tuple(missing),
-            error=f"missing live stripe status keys: {', '.join(missing)}" if missing else "",
         )
 
     return ProviderVerification(

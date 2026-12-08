@@ -11,13 +11,15 @@ import stat
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from importlib import resources
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from agent_outage_guard.feeds import ADAPTERS
 
-SUPPORTED_FORMATS = ("statuspage_v2", "incident_io", "stripe", *ADAPTERS)
+SUPPORTED_FORMATS = ("statuspage_v2", *ADAPTERS)
 
 
 def is_valid_https_url(url: str) -> bool:
@@ -36,13 +38,10 @@ def derive_summary_url(status_url: str, feed_format: str) -> str:
         return f"{base}/api/v2/summary.json"
     if feed_format == "incident_io":
         return f"{base}/api/v1/summary"
-    if feed_format == "stripe":
-        return f"{base}/current"
     suffixes = {
         "instatus": "/summary.json",
         "better_stack": "/index.json",
         "gcp_health": "/incidents.json",
-        "azure_rss": "/feed/",
     }
     if feed_format in suffixes:
         return base + suffixes[feed_format]
@@ -220,6 +219,7 @@ def _load_providers_from_json(data: object) -> tuple[Provider, ...]:
     return tuple(loaded)
 
 
+@lru_cache(maxsize=1)
 def load_bundled_providers() -> tuple[Provider, ...]:
     """Load the built-in provider registry from bundled providers.json."""
     text = (
@@ -228,10 +228,17 @@ def load_bundled_providers() -> tuple[Provider, ...]:
     return _load_providers_from_json(json.loads(text))
 
 
-try:
-    DEFAULT_PROVIDERS = load_bundled_providers()
-except (OSError, ValueError):
-    DEFAULT_PROVIDERS = ()
+if TYPE_CHECKING:
+    DEFAULT_PROVIDERS: tuple[Provider, ...]
+
+
+def __getattr__(name: str) -> object:
+    if name == "DEFAULT_PROVIDERS":
+        try:
+            return load_bundled_providers()
+        except (OSError, ValueError):
+            return ()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -242,9 +249,19 @@ _SHELL_BINS = {"sh", "bash", "zsh", "dash"}
 _RUNNER_BINS = {"npx", "pnpx", "bunx"}
 _PACKAGE_MANAGERS = {"pnpm", "yarn", "npm", "bun"}
 _NPM_REGISTRY_ENV = ("npm_config_registry", "NPM_CONFIG_REGISTRY")
+_PYPI_INDEX_ENV = ("PIP_INDEX_URL", "UV_INDEX_URL", "UV_DEFAULT_INDEX")
 _AWS_REGION_ENV = ("AWS_REGION", "AWS_DEFAULT_REGION")
 _GCP_REGION_ENV = ("CLOUDSDK_COMPUTE_REGION", "CLOUDSDK_RUN_REGION")
-_ROUTING_ENV = {"GH_HOST", *_NPM_REGISTRY_ENV, *_AWS_REGION_ENV, *_GCP_REGION_ENV}
+_GCP_ZONE_ENV = ("CLOUDSDK_COMPUTE_ZONE",)
+_ROUTING_ENV = {
+    "GH_HOST",
+    "GITLAB_HOST",
+    *_NPM_REGISTRY_ENV,
+    *_PYPI_INDEX_ENV,
+    *_AWS_REGION_ENV,
+    *_GCP_REGION_ENV,
+    *_GCP_ZONE_ENV,
+}
 _PROJECT_FILE_LIMIT = 64 * 1024
 _HOST_ROUTED_ACTIONS = {
     "terraform": {
@@ -334,15 +351,35 @@ _VALUE_FLAGS: dict[str, set[str]] = {
     "npx": {"-p", "--package", "-c", "--call"},
     "pnpx": {"-p", "--package", "-c", "--call"},
     "bunx": {"-p", "--package"},
-    "uv": {"--directory", "--project", "--python", "--config-file"},
-    "uvx": {"--from", "--with", "--with-editable", "--with-requirements", "--python", "-p"},
+    "uv": {
+        "--directory",
+        "--project",
+        "--python",
+        "--config-file",
+        "--index-url",
+        "--default-index",
+        "-i",
+    },
+    "uvx": {
+        "--from",
+        "--with",
+        "--with-editable",
+        "--with-requirements",
+        "--python",
+        "-p",
+        "--index-url",
+        "--default-index",
+        "-i",
+    },
     "poetry": {"-C", "--directory"},
-    "pip": {"--python", "--proxy", "--cert", "--client-cert", "--timeout"},
-    "pip3": {"--python", "--proxy", "--cert", "--client-cert", "--timeout"},
+    "pip": {"--python", "--proxy", "--cert", "--client-cert", "--timeout", "--index-url", "-i"},
+    "pip3": {"--python", "--proxy", "--cert", "--client-cert", "--timeout", "--index-url", "-i"},
     "gh": {"-R", "--repo", "--hostname"},
+    "glab": {"-R", "--repo", "--hostname"},
+    "make": {"-C", "--directory", "-f", "--file", "--makefile"},
     "wrangler": {"-c", "--config", "-e", "--env"},
     "supabase": {"--workdir", "--profile"},
-    "docker": {"-H", "--host", "--context", "--config"},
+    "docker": {"-H", "--host", "--context", "--config", "--platform"},
     "docker_login": {"-u", "--username", "-p", "--password"},
     "cargo": {"--manifest-path", "--target-dir", "-Z"},
     "aws": {
@@ -354,7 +391,6 @@ _VALUE_FLAGS: dict[str, set[str]] = {
         "--cli-connect-timeout",
         "--cli-read-timeout",
     },
-    "az": {"--subscription", "--output", "-o"},
     "gcloud": {
         "--configuration",
         "--project",
@@ -390,9 +426,51 @@ def default_config_path() -> Path:
     return base / "agent-outage-guard" / "providers.json"
 
 
+def _apply_provider_extension(provider: Provider, raw: dict[str, object]) -> Provider:
+    def _merge_tuple(
+        existing: tuple[str, ...], key: str, *, lower: bool = False
+    ) -> tuple[str, ...]:
+        extra = raw.get(key)
+        if not isinstance(extra, list):
+            return existing
+        items = list(existing)
+        for value in extra:
+            if isinstance(value, str) and value.strip():
+                cleaned = value.strip().lower() if lower else value.strip()
+                if cleaned not in items:
+                    items.append(cleaned)
+        return tuple(items)
+
+    return Provider(
+        id=provider.id,
+        name=provider.name,
+        status_url=provider.status_url,
+        summary_url=provider.summary_url,
+        commands=_merge_tuple(provider.commands, "commands"),
+        format=provider.format,
+        hosts=_merge_tuple(provider.hosts, "hosts", lower=True),
+        default_components=_merge_tuple(provider.default_components, "default_components"),
+        subcommands=provider.subcommands,
+        require_subcommand_match=provider.require_subcommand_match,
+        ignore_component_patterns=_merge_tuple(
+            provider.ignore_component_patterns, "ignore_component_patterns"
+        ),
+        mcp_servers=_merge_tuple(provider.mcp_servers, "mcp_servers"),
+        host_components=provider.host_components,
+    )
+
+
 def load_providers(config_path: Path | None = None) -> tuple[Provider, ...]:
-    """Load built-in providers merged with any valid user-defined providers."""
-    by_id: dict[str, Provider] = {p.id: p for p in DEFAULT_PROVIDERS}
+    """Load built-in providers merged with any valid user-defined providers and overrides."""
+    override = globals().get("DEFAULT_PROVIDERS")
+    if isinstance(override, tuple):
+        bundled: tuple[Provider, ...] = override
+    else:
+        try:
+            bundled = load_bundled_providers()
+        except (OSError, ValueError):
+            bundled = ()
+    by_id: dict[str, Provider] = {p.id: p for p in bundled}
     path = config_path if config_path is not None else default_config_path()
     if path.is_file():
         try:
@@ -401,7 +479,60 @@ def load_providers(config_path: Path | None = None) -> tuple[Provider, ...]:
             data = None
         for provider in _load_providers_from_json(data):
             by_id[provider.id] = provider
+        if isinstance(data, dict):
+            raw_extend = data.get("extend")
+            if isinstance(raw_extend, dict):
+                for pid, patch in raw_extend.items():
+                    if isinstance(pid, str) and pid in by_id and isinstance(patch, dict):
+                        by_id[pid] = _apply_provider_extension(by_id[pid], patch)
+            raw_disabled = data.get("disabled")
+            if isinstance(raw_disabled, list):
+                for pid in raw_disabled:
+                    if isinstance(pid, str):
+                        by_id.pop(pid.strip(), None)
     return tuple(by_id.values())
+
+
+def diagnose_user_config(config_path: Path | None = None) -> list[str]:
+    """Return human-readable problems found in an existing optional user providers.json."""
+    path = config_path if config_path is not None else default_config_path()
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [f"user config {path} is not valid JSON"]
+    if not isinstance(data, dict):
+        return [f"user config {path} must be a JSON object"]
+    issues: list[str] = []
+    raw_providers = data.get("providers")
+    if raw_providers is not None and not isinstance(raw_providers, list):
+        issues.append(f"user config {path} field 'providers' must be a list")
+    elif isinstance(raw_providers, list):
+        for idx, item in enumerate(raw_providers):
+            if not isinstance(item, dict):
+                issues.append(f"user config entry #{idx + 1} is not an object")
+                continue
+            pid = item.get("id")
+            label = pid if isinstance(pid, str) and pid.strip() else f"#{idx + 1}"
+            raw_format = item.get("format", "statuspage_v2")
+            if not isinstance(raw_format, str) or raw_format.strip() not in SUPPORTED_FORMATS:
+                fmt = raw_format.strip() if isinstance(raw_format, str) else repr(raw_format)
+                hint = " (use statuspage_v2)" if fmt == "stripe" else ""
+                issues.append(f"user provider '{label}' uses unsupported format '{fmt}'{hint}")
+            elif _provider_from_dict(item) is None:
+                issues.append(
+                    f"user provider '{label}' is missing required fields or has an invalid URL"
+                )
+    raw_disabled = data.get("disabled")
+    if raw_disabled is not None and not (
+        isinstance(raw_disabled, list) and all(isinstance(item, str) for item in raw_disabled)
+    ):
+        issues.append(f"user config {path} field 'disabled' must be a list of provider IDs")
+    raw_extend = data.get("extend")
+    if raw_extend is not None and not isinstance(raw_extend, dict):
+        issues.append(f"user config {path} field 'extend' must be an object keyed by provider ID")
+    return issues
 
 
 def _strip_heredocs_and_continuations(command: str) -> str:
@@ -699,18 +830,23 @@ def _find_git_config(cwd: str) -> Path | None:
     return None
 
 
-def _is_github_dot_com_url(url: str) -> bool:
-    """Match github.com, *.github.com, and SSH host aliases like github.com-work."""
+def _git_url_host(url: str) -> str:
+    """Extract lowercase hostname from an HTTPS, SSH, or SCP-style git remote URL."""
     lower = url.strip().lower()
-    m = re.match(r"^(?:https?://|ssh://)?(?:[^@/\s]+@)?([a-z0-9.-]+)(?::\d+)?[:/]", lower)
-    if not m:
+    m = re.match(r"^(?:(?:https?|ssh|git)://)?(?:[^@/\s]+@)?([a-z0-9.-]+)(?::\d+)?[:/]", lower)
+    return m.group(1).rstrip(".") if m else ""
+
+
+def _git_host_matches_provider(host: str, provider: Provider) -> bool:
+    """Match provider hosts, subdomains, and SSH host aliases like github.com-work."""
+    if not host or not provider.hosts:
         return False
-    host = m.group(1)
-    return host == "github.com" or host.endswith(".github.com") or host.startswith("github.com-")
+    return any(_host_match(host, known) or host.startswith(f"{known}-") for known in provider.hosts)
 
 
-def _parse_git_remotes(config_text: str) -> dict[str, str]:
+def _parse_git_remotes(config_text: str) -> tuple[dict[str, str], dict[str, str]]:
     remotes: dict[str, str] = {}
+    push_remotes: dict[str, str] = {}
     current_remote: str | None = None
     for line in config_text.splitlines():
         section = re.match(r'^\s*\[\s*remote\s+"([^"]+)"\s*\]', line)
@@ -721,55 +857,65 @@ def _parse_git_remotes(config_text: str) -> dict[str, str]:
             current_remote = None
             continue
         if current_remote is not None:
-            url_match = re.match(r"^\s*url\s*=\s*(.+?)\s*$", line)
+            push_match = re.match(r"^\s*pushurl\s*=\s*(.+?)\s*$", line, re.IGNORECASE)
+            if push_match and current_remote not in push_remotes:
+                push_remotes[current_remote] = push_match.group(1)
+                continue
+            url_match = re.match(r"^\s*url\s*=\s*(.+?)\s*$", line, re.IGNORECASE)
             if url_match and current_remote not in remotes:
                 remotes[current_remote] = url_match.group(1)
-    return remotes
+    return (remotes, push_remotes)
 
 
-def _is_explicitly_non_github_git_command(
+def _extract_git_target_hosts(
     subcommand: str,
     sub_args: Sequence[str],
     full_args: Sequence[str],
     cwd: str | None,
-) -> bool:
-    """Return True if a git command clearly targets a non-GitHub.com remote host."""
-    # Check explicit URLs in the subcommand args (e.g. `git clone https://gitlab.com/...`)
+) -> tuple[str, ...] | None:
+    """Return known remote hostname(s) for a git command, or None if no remote is known."""
     positional: list[str] = []
     for tok in sub_args:
-        if tok == "--":
+        if tok == "--" or tok.startswith("-"):
             continue
-        if tok.startswith("-"):
-            continue
-        if re.match(r"^(?:https?://|ssh://|git@)", tok.lower()):
-            return not _is_github_dot_com_url(tok)
+        if re.match(r"^(?:https?://|ssh://|git://|git@)", tok.lower()):
+            host = _git_url_host(tok)
+            return (host,) if host else ()
         positional.append(tok)
 
     effective_cwd = _extract_git_cwd(full_args, cwd)
     if not effective_cwd:
-        return False
+        return None
     cfg = _find_git_config(effective_cwd)
     if cfg is None:
-        return False
-    try:
-        remotes = _parse_git_remotes(cfg.read_text(encoding="utf-8", errors="ignore"))
-    except Exception:
-        return False
-    if not remotes:
-        return False
+        return None
+    config_text = _read_project_command_file(cfg, prefix_only=True)
+    if not config_text:
+        return None
+    remotes, push_remotes = _parse_git_remotes(config_text)
+    if not remotes and not push_remotes:
+        return None
 
-    # Inspect the specific remote targeted by `git push <remote>` / `git fetch <remote>` / `git pull <remote>`
+    all_remote_names = set(remotes) | set(push_remotes)
     target_remote: str | None = None
     if subcommand in {"push", "pull", "fetch", "ls-remote"} and positional:
-        if positional[0] in remotes:
+        if positional[0] in all_remote_names:
             target_remote = positional[0]
-    if target_remote is None and "origin" in remotes:
+    if target_remote is None and "origin" in all_remote_names:
         target_remote = "origin"
 
     if target_remote is not None:
-        return not _is_github_dot_com_url(remotes[target_remote])
+        raw_url = (
+            push_remotes.get(target_remote) or remotes.get(target_remote, "")
+            if subcommand == "push"
+            else remotes.get(target_remote) or push_remotes.get(target_remote, "")
+        )
+        host = _git_url_host(raw_url)
+        return (host,) if host else ()
 
-    return not any(_is_github_dot_com_url(u) for u in remotes.values())
+    urls = list(push_remotes.values()) + list(remotes.values())
+    hosts = tuple(dict.fromkeys(h for u in urls if (h := _git_url_host(u))))
+    return hosts
 
 
 def _first_positional(binary: str, args: Sequence[str]) -> str | None:
@@ -790,37 +936,94 @@ def _first_positional(binary: str, args: Sequence[str]) -> str | None:
     return None
 
 
-def _custom_docker_registry(subcommand: str, args: Sequence[str]) -> bool:
+def _docker_custom_registry_hosts(subcommand: str, args: Sequence[str]) -> tuple[bool, set[str]]:
+    """Return (is_custom_registry, custom_hosts) for Docker registry commands."""
     public = {"docker.io", "index.docker.io", "registry-1.docker.io", "hub.docker.com"}
     if subcommand == "login":
         server = _first_positional("docker_login", args)
         if server is None:
-            return False
+            return (False, set())
         try:
-            host = urlparse(server if "://" in server else "//" + server).hostname
+            host = (urlparse(server if "://" in server else "//" + server).hostname or "").lower()
         except ValueError:
-            return True
-        return host not in public
+            return (True, set())
+        if host and host not in public:
+            return (True, {host})
+        return (not host, set())
 
+    refs: list[str] = []
     if subcommand in {"pull", "push"}:
         refs = [_first_positional("docker", args) or ""]
-    elif subcommand in {"manifest", "buildx"}:
-        # Manifest operations can name several images. Buildx also accepts
-        # --tag/-t and registry references in cache or output arguments.
-        refs = [part for arg in args for part in re.split(r"[,=]", arg) if not part.startswith("-")]
+    elif subcommand == "manifest":
+        refs = [arg for arg in args if not arg.startswith("-")]
+    elif subcommand == "buildx":
+        if any(arg == "imagetools" for arg in args[:3]):
+            refs = [arg for arg in args if not arg.startswith("-")]
+        ref_flags = {"-t", "--tag", "--cache-from", "--cache-to", "--output", "-o"}
+        idx = 0
+        while idx < len(args):
+            arg = args[idx]
+            val: str | None = None
+            if arg in ref_flags and idx + 1 < len(args):
+                val = args[idx + 1]
+                idx += 2
+            else:
+                for flag in ref_flags:
+                    if arg.startswith(flag + "="):
+                        val = arg[len(flag) + 1 :]
+                        break
+                idx += 1
+            if val:
+                for part in val.split(","):
+                    if "=" in part:
+                        k, v = part.split("=", 1)
+                        if k.strip().lower() in {"ref", "name"}:
+                            refs.append(v.strip())
+                    else:
+                        refs.append(part.strip())
     else:
-        return False
+        return (False, set())
 
+    custom_hosts: set[str] = set()
     for ref in refs:
         first, sep, _ = ref.lower().partition("/")
         if (
             sep
             and not first.startswith(".")
             and ("." in first or ":" in first or first == "localhost")
-            and first not in public
         ):
-            return True
-    return False
+            host_only = first.split(":", 1)[0]
+            if host_only and host_only not in public:
+                custom_hosts.add(host_only)
+    return (bool(custom_hosts), custom_hosts)
+
+
+def _custom_pypi_index(binary: str, args: Sequence[str], inline_env: Mapping[str, str]) -> bool:
+    """Return True if pip or uv explicitly targets a non-PyPI package index."""
+    if binary in {"pip", "pip3"}:
+        index_url = _flag_value(args, "--index-url") or _flag_value(args, "-i") or ""
+        env_keys: tuple[str, ...] = ("PIP_INDEX_URL",)
+    elif binary in {"uv", "uvx"}:
+        index_url = (
+            _flag_value(args, "--index-url")
+            or _flag_value(args, "-i")
+            or _flag_value(args, "--default-index")
+            or ""
+        )
+        env_keys = ("UV_INDEX_URL", "UV_DEFAULT_INDEX")
+    else:
+        return False
+    if not index_url:
+        index_url = next((inline_env[key] for key in env_keys if inline_env.get(key)), "")
+    if not index_url:
+        index_url = next((value for key in env_keys if (value := os.environ.get(key))), "")
+    if not index_url:
+        return False
+    try:
+        host = (urlparse(index_url).hostname or "").lower()
+        return host not in {"pypi.org", "test.pypi.org", "files.pythonhosted.org"}
+    except ValueError:
+        return True
 
 
 def _npmrc_registry(path: Path) -> str | None:
@@ -945,7 +1148,7 @@ def _flag_value(args: Sequence[str], flag: str) -> str | None:
     return None
 
 
-def _github_cli_host(args: Sequence[str], inline_env: Mapping[str, str]) -> str:
+def _cli_host_override(args: Sequence[str], inline_env: Mapping[str, str], env_var: str) -> str:
     host = _flag_value(args, "--hostname")
     if host is None:
         repository = _flag_value(args, "-R") or _flag_value(args, "--repo")
@@ -953,7 +1156,7 @@ def _github_cli_host(args: Sequence[str], inline_env: Mapping[str, str]) -> str:
         if len(parts) == 3 and all(parts):
             host = parts[0]
     if host is None:
-        host = inline_env.get("GH_HOST", os.environ.get("GH_HOST", ""))
+        host = inline_env.get(env_var, os.environ.get(env_var, ""))
     return host.strip().lower().rstrip(".")
 
 
@@ -961,12 +1164,21 @@ def _command_region(
     binary: str, subcommand: str | None, args: Sequence[str], inline_env: Mapping[str, str]
 ) -> str | None:
     if binary == "aws":
-        keys = _AWS_REGION_ENV
+        keys: tuple[str, ...] = _AWS_REGION_ENV
+        value = _flag_value(args, "--region") or _flag_value(args, "--location")
     elif binary == "gcloud":
-        keys = _GCP_REGION_ENV[::-1] if subcommand == "run" else _GCP_REGION_ENV
+        keys = (
+            (*_GCP_REGION_ENV[::-1], *_GCP_ZONE_ENV)
+            if subcommand == "run"
+            else (*_GCP_REGION_ENV, *_GCP_ZONE_ENV)
+        )
+        value = (
+            _flag_value(args, "--region")
+            or _flag_value(args, "--location")
+            or _flag_value(args, "--zone")
+        )
     else:
         return None
-    value = _flag_value(args, "--region") or _flag_value(args, "--location")
     if value is None:
         for key in keys:
             value = inline_env.get(key, os.environ.get(key, ""))
@@ -1093,6 +1305,35 @@ def _match_tokens(
         _, start, _ = _extract_subcommand("uvx" if binary == "uv" else binary, remaining)
         delegated = remaining[start:]
 
+    has_git_subcommand = (
+        binary == "git"
+        and subcommand is not None
+        and any(f"git:{subcommand}" in p.subcommands for p in providers if "git" in p.commands)
+    )
+    git_target_hosts = (
+        _extract_git_target_hosts(subcommand, sub_args, args, cwd)
+        if has_git_subcommand and subcommand is not None
+        else None
+    )
+    docker_custom_registry, docker_custom_hosts = (
+        _docker_custom_registry_hosts(subcommand, sub_args)
+        if binary == "docker" and subcommand
+        else (False, set())
+    )
+    if docker_custom_hosts:
+        for provider in providers:
+            if provider.id == "docker":
+                continue
+            host_hints = provider_host_components(provider, sorted(docker_custom_hosts))
+            if host_hints is not None:
+                matches.append(
+                    CommandMatch(
+                        provider=provider,
+                        component_hints=host_hints,
+                        require_error_evidence=provider.id in {"aws", "gcp"},
+                    )
+                )
+
     for provider in providers:
         if binary not in provider.commands:
             continue
@@ -1100,7 +1341,20 @@ def _match_tokens(
         if provider.id == "npm" and _custom_npm_registry(args, cwd, inline_env):
             continue
 
+        if provider.id == "pypi" and _custom_pypi_index(binary, args, inline_env):
+            continue
+
         if provider.id == "npm" and (binary in _RUNNER_BINS or subcommand == "dlx"):
+            matches.append(
+                CommandMatch(
+                    provider=provider,
+                    component_hints=provider.default_components,
+                    require_error_evidence=True,
+                )
+            )
+            continue
+
+        if provider.id == "pypi" and binary == "uvx":
             matches.append(
                 CommandMatch(
                     provider=provider,
@@ -1135,19 +1389,27 @@ def _match_tokens(
             )
             continue
 
-        if provider.id == "github" and binary == "git":
+        if binary == "git":
             if not subcommand:
                 continue
             hints = provider.subcommands.get(f"git:{subcommand}")
-            if hints is not None and not _is_explicitly_non_github_git_command(
-                subcommand, sub_args, args, cwd
-            ):
+            if hints is None:
+                continue
+            if git_target_hosts is not None:
+                if any(_git_host_matches_provider(host, provider) for host in git_target_hosts):
+                    matches.append(CommandMatch(provider=provider, component_hints=hints))
+            elif provider.id == "github":
                 matches.append(CommandMatch(provider=provider, component_hints=hints))
             continue
 
         if provider.id == "github" and binary == "gh":
-            host = _github_cli_host(args, inline_env)
+            host = _cli_host_override(args, inline_env, "GH_HOST")
             if host and host != "github.com":
+                continue
+
+        if provider.id == "gitlab" and binary == "glab":
+            host = _cli_host_override(args, inline_env, "GITLAB_HOST")
+            if host and host != "gitlab.com":
                 continue
 
         if provider.id == "aws" and binary == "aws":
@@ -1157,9 +1419,8 @@ def _match_tokens(
             ):
                 continue
 
-        if provider.id == "docker" and binary == "docker" and subcommand:
-            if _custom_docker_registry(subcommand, sub_args):
-                continue
+        if provider.id == "docker" and binary == "docker" and docker_custom_registry:
+            continue
 
         if provider.id == "supabase" and subcommand == "db":
             if next_positional in {"reset", "start", "diff", "lint"} or "--local" in args:
@@ -1183,10 +1444,13 @@ def _match_tokens(
                 or (subcommand == "pr" and next_positional == "checks")
             )
         )
-        if provider.id in {"aws", "gcp", "azure", "rubygems"}:
+        if provider.id in {"aws", "gcp", "rubygems"}:
             req_evidence = True
 
         region = _command_region(binary, subcommand, args, inline_env)
+        reject_foreign = (provider.id == "github" and binary == "gh") or (
+            provider.id == "gitlab" and binary == "glab"
+        )
         if hints is not None:
             matches.append(
                 CommandMatch(
@@ -1195,7 +1459,7 @@ def _match_tokens(
                     require_error_evidence=req_evidence,
                     require_error_host=provider.id == "rubygems",
                     region=region,
-                    reject_foreign_error_host=provider.id == "github" and binary == "gh",
+                    reject_foreign_error_host=reject_foreign,
                 )
             )
         elif not provider.require_subcommand_match:
@@ -1205,7 +1469,7 @@ def _match_tokens(
                     component_hints=provider.default_components,
                     require_error_evidence=req_evidence,
                     region=region,
-                    reject_foreign_error_host=provider.id == "github" and binary == "gh",
+                    reject_foreign_error_host=reject_foreign,
                 )
             )
 
@@ -1298,6 +1562,39 @@ def _script_path(binary: str, tokens: list[str]) -> str | None:
     return None
 
 
+def _find_package_json(base_dir: Path) -> Path | None:
+    """Locate package.json starting at base_dir and walking up to the git root (max 6 levels)."""
+    current = base_dir
+    for _ in range(6):
+        candidate = current / "package.json"
+        if candidate.is_file():
+            return candidate
+        if (current / ".git").exists() or current.parent == current:
+            break
+        current = current.parent
+    return None
+
+
+def _resolve_tool_dir(base_dir: Path, raw_override: str | None) -> Path:
+    if not raw_override:
+        return Path(os.path.normpath(str(base_dir)))
+    target = Path(raw_override).expanduser()
+    combined = target if target.is_absolute() else (base_dir / target)
+    return Path(os.path.normpath(str(combined)))
+
+
+def _find_makefile(base_dir: Path, explicit_file: str | None) -> Path | None:
+    if explicit_file:
+        target = Path(explicit_file).expanduser()
+        candidate = target if target.is_absolute() else (base_dir / target)
+        return candidate if candidate.is_file() else None
+    for name in ("GNUmakefile", "makefile", "Makefile"):
+        candidate = base_dir / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def analyze_command(
     command: str,
     providers: Iterable[Provider] | None = None,
@@ -1331,8 +1628,8 @@ def analyze_command(
                 continue
             args = segment[1:]
             action, action_index, help_requested = _extract_subcommand(base, args)
-            bare_pnpm = (
-                base == "pnpm"
+            bare_script = (
+                base in {"pnpm", "yarn", "bun"}
                 and action is not None
                 and action not in npm_actions
                 and action not in {"run", "exec", "dlx"}
@@ -1340,26 +1637,46 @@ def analyze_command(
             if current_cwd and lookup_budget and not help_requested:
                 path = Path(current_cwd)
                 body = None
-                if depth < 2 and base in _PACKAGE_MANAGERS and (action == "run" or bare_pnpm):
+                effective_dir = path
+                if depth < 2 and base in _PACKAGE_MANAGERS and (action == "run" or bare_script):
                     name = (
-                        action if bare_pnpm else _first_positional(base, args[action_index + 1 :])
+                        action if bare_script else _first_positional(base, args[action_index + 1 :])
                     )
                     if name:
-                        lookup_budget -= 1
-                        body = _package_script(path / "package.json", name)
+                        pm_dir_flag = (
+                            _flag_value(args, "-C")
+                            or _flag_value(args, "--dir")
+                            or _flag_value(args, "--prefix")
+                            or _flag_value(args, "--cwd")
+                        )
+                        effective_dir = _resolve_tool_dir(path, pm_dir_flag)
+                        pkg_json = _find_package_json(effective_dir)
+                        if pkg_json is not None:
+                            lookup_budget -= 1
+                            effective_dir = pkg_json.parent
+                            body = _package_script(pkg_json, name)
                 elif depth == 0 and base == "make" and action:
-                    lookup_budget -= 1
-                    body = _make_recipe(path / "Makefile", action)
+                    make_dir_flag = _flag_value(args, "-C") or _flag_value(args, "--directory")
+                    make_file_flag = (
+                        _flag_value(args, "-f")
+                        or _flag_value(args, "--file")
+                        or _flag_value(args, "--makefile")
+                    )
+                    effective_dir = _resolve_tool_dir(path, make_dir_flag)
+                    makefile = _find_makefile(effective_dir, make_file_flag)
+                    if makefile is not None:
+                        lookup_budget -= 1
+                        body = _make_recipe(makefile, action)
                 elif depth == 0:
                     script = _script_path(base, segment)
                     if script:
                         lookup_budget -= 1
                         body = _read_project_command_file(path / script, prefix_only=True)
                 if body is not None and body.strip():
-                    walk(body, current_cwd, depth + 1, inline_env)
+                    walk(body, str(effective_dir), depth + 1, inline_env)
                     continue
 
-            candidate = args[action_index:] if bare_pnpm else segment
+            candidate = args[action_index:] if base == "pnpm" and bare_script else segment
             matches = _match_tokens(
                 candidate, provider_list, cwd=current_cwd, inline_env=inline_env
             )

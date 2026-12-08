@@ -1,15 +1,11 @@
 import json
 import os
 import unittest
-from datetime import datetime, timedelta, timezone
-from email.utils import format_datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from agent_outage_guard.hooks import evaluate_command_failure
-from agent_outage_guard.providers import match_command
-from agent_outage_guard.status import check_matches_bounded
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 AWS_ERROR = "upload failed: Connection reset by peer"
@@ -90,6 +86,12 @@ class CloudRegionTests(unittest.TestCase):
             )
             with patch.dict(os.environ, {"CLOUDSDK_COMPUTE_REGION": "asia-southeast1"}):
                 self.assertIn("Google Cloud", notice("gcloud run deploy api"))
+            # Zone flags and env vars map to their parent region (asia-southeast1-a -> asia-southeast1).
+            self.assertIn(
+                "Google Cloud", notice("gcloud compute instances list --zone asia-southeast1-a")
+            )
+            with patch.dict(os.environ, {"CLOUDSDK_COMPUTE_ZONE": "asia-southeast1-b"}):
+                self.assertIn("Google Cloud", notice("gcloud compute instances list"))
             feed[0].pop("currently_affected_locations")
             result = evaluate_command_failure(
                 "gcloud run deploy api",
@@ -98,33 +100,3 @@ class CloudRegionTests(unittest.TestCase):
                 fetcher=lambda _u, _t: feed,
             )
             self.assertIn("Google Cloud", result)
-
-    def test_azure_rss_is_available_to_explicit_checks_only(self) -> None:
-        now = datetime.now(timezone.utc)
-        rss = (
-            '<?xml version="1.0"?><rss version="2.0"><channel><title>Azure Status</title>'
-            f"<lastBuildDate>{format_datetime(now)}</lastBuildDate>"
-            "<item><title>Azure Cosmos DB - Australia East - Investigating</title>"
-            f"<pubDate>{format_datetime(now - timedelta(hours=1))}</pubDate></item>"
-            "</channel></rss>"
-        )
-        command = "az webapp deploy --resource-group rg --name app"
-        error = (
-            "ERROR: HTTP 503 Service Unavailable from https://app.scm.azurewebsites.net/api/publish"
-        )
-        with TemporaryDirectory() as tmp:
-            self.assertEqual(
-                evaluate_command_failure(
-                    command,
-                    error,
-                    cache_dir=Path(tmp),
-                    fetcher=lambda _u, _t: rss,
-                ),
-                "",
-            )
-            (result,) = check_matches_bounded(
-                match_command(command),
-                cache_dir=Path(tmp),
-                fetcher=lambda _u, _t: rss,
-            )
-            self.assertEqual(result.state, "outage")

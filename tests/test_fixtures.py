@@ -6,7 +6,7 @@ import json
 import unittest
 from pathlib import Path
 
-from agent_outage_guard.providers import DEFAULT_PROVIDERS, Provider
+from agent_outage_guard.providers import DEFAULT_PROVIDERS
 from agent_outage_guard.status import evaluate_summary, verify_provider_live
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -70,6 +70,20 @@ class TestRealProviderFixtures(unittest.TestCase):
         self.assertIn("Ingestion", report.degraded_components)
         self.assertEqual(report.incidents[0].name, "Elevated API and ingestion error rates")
 
+        # Non-empty affected_components without names must not escalate to a broad outage.
+        unnamed_major = {
+            "ongoing_incidents": [
+                {
+                    "id": "inc-unnamed",
+                    "name": "Major disruption",
+                    "status": "investigating",
+                    "current_worst_impact": "major_outage",
+                    "affected_components": [{"id": "comp_only"}],
+                }
+            ]
+        }
+        self.assertIsNone(evaluate_summary(ph, unnamed_major, component_hints=("API",)))
+
     def test_stripe_healthy_and_outage(self) -> None:
         stripe = BY_ID["stripe"]
         self.assertEqual(stripe.format, "statuspage_v2")
@@ -85,24 +99,6 @@ class TestRealProviderFixtures(unittest.TestCase):
         self.assertEqual(report.impact, "major")
         self.assertEqual(report.degraded_components, ("Stripe API",))
         self.assertIn("Elevated API error rates", report.incidents[0].name)
-
-    def test_custom_stripe_legacy_format_parser_still_works(self) -> None:
-        legacy_stripe = Provider(
-            id="stripe-legacy",
-            name="Stripe Legacy",
-            status_url="https://status.stripe.com",
-            summary_url="https://status.stripe.com/current",
-            commands=("stripe",),
-            format="stripe",
-            default_components=("api", "webhooks"),
-        )
-        self.assertIsNone(
-            evaluate_summary(legacy_stripe, _load_fixture("stripe_current_healthy.json"))
-        )
-        report = evaluate_summary(legacy_stripe, _load_fixture("stripe_current_outage.json"))
-        self.assertIsNotNone(report)
-        assert report is not None
-        self.assertEqual(report.degraded_components, ("api",))
 
     def test_verify_provider_live_checks_component_contracts_offline(self) -> None:
         gh_ok = verify_provider_live(

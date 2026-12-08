@@ -1511,7 +1511,12 @@ def _resolve_cd_target(segment: Sequence[str], current_cwd: str | None) -> str |
 
 def _read_project_command_file(path: Path, *, prefix_only: bool = False) -> str:
     try:
-        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
         with os.fdopen(os.open(path, flags), "rb") as source:
             metadata = os.fstat(source.fileno())
             if not stat.S_ISREG(metadata.st_mode):

@@ -45,6 +45,7 @@ from agent_outage_guard.storage import (
     _SCOPE_NAME,
     _is_owned_cache,
     ensure_cache_root,
+    is_reparse_point,
     record_provider_failure,
     sweep_cooldowns,
 )
@@ -697,7 +698,15 @@ def _read_antigravity_step_from_transcript(
         return (False, "")
     path = Path(transcript_path)
     try:
-        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        linfo = path.lstat()
+        if not stat.S_ISREG(linfo.st_mode) or is_reparse_point(linfo):
+            return (False, "")
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
         fd = os.open(path, flags)
     except OSError:
         return (False, "")

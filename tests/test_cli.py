@@ -343,7 +343,7 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_run_wraps_command_preserves_exit_code_and_prints_notice(self) -> None:
         code, out, err = run_cli("run", "--", sys.executable, "-c", "print('hello')")
-        self.assertEqual((code, out, err), (0, "hello\n", ""))
+        self.assertEqual((code, out.replace("\r\n", "\n"), err), (0, "hello\n", ""))
 
         with patch(
             "agent_outage_guard.hooks.evaluate_command_failure",
